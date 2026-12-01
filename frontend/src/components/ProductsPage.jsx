@@ -4,6 +4,103 @@ import { formatRupiah } from "../utils/exportReports.js";
 
 const PAGE_SIZE = 15;
 
+function formatCompactRupiah(value) {
+  const num = Number(value) || 0;
+  const abs = Math.abs(num);
+  if (abs >= 1_000_000_000) {
+    return `Rp ${(num / 1_000_000_000).toFixed(1).replace(".", ",")} M`;
+  }
+  if (abs >= 100_000_000) {
+    return `Rp ${(num / 1_000_000).toFixed(1).replace(".", ",")} Jt`;
+  }
+  return formatRupiah(num);
+}
+
+function IconPackage({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16.5 9.4 7.55 4.24" />
+      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+      <polyline points="3.29 7 12 12 20.71 7" />
+      <line x1="12" y1="22" x2="12" y2="12" />
+    </svg>
+  );
+}
+
+function IconSearch({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function IconPlus({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </svg>
+  );
+}
+
+function IconDownload({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  );
+}
+
+function IconArchive({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="21 8 21 21 3 21 3 8" />
+      <rect x="1" y="3" width="22" height="5" />
+      <line x1="10" y1="12" x2="14" y2="12" />
+    </svg>
+  );
+}
+
+function IconEdit({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+    </svg>
+  );
+}
+
+function IconRotateCcw({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="1 4 1 10 7 10" />
+      <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+    </svg>
+  );
+}
+
+function IconTrash({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="3 6 5 6 21 6" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </svg>
+  );
+}
+
+function IconX({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
 export default function ProductsPage({
   products,
   categories,
@@ -82,6 +179,22 @@ export default function ProductsPage({
     }
   });
 
+  const filteredTotalUnits = sortedProducts.reduce(
+    (sum, p) => sum + (Number(p.stok) || 0),
+    0
+  );
+  const filteredSellingValue = sortedProducts.reduce(
+    (sum, p) => sum + (Number(p.hargaJual) || 0) * (Number(p.stok) || 0),
+    0
+  );
+  const filteredEmptyCount = sortedProducts.filter(
+    (p) => Number(p.stok) <= 0
+  ).length;
+  const filteredLowOnlyCount = sortedProducts.filter(
+    (p) => Number(p.stok) > 0 && Number(p.stok) <= Number(p.stokMinimum)
+  ).length;
+  const filteredAttentionCount = filteredEmptyCount + filteredLowOnlyCount;
+
   const hasActiveFilter =
     Boolean(searchTerm.trim()) ||
     stockFilter !== "SEMUA" ||
@@ -95,157 +208,181 @@ export default function ProductsPage({
     safePage * PAGE_SIZE
   );
 
+  // Live profit preview inside form
+  const formBeli = Number(form.hargaBeli);
+  const formJual = Number(form.hargaJual);
+  const hasFormPrices =
+    form.hargaBeli !== "" &&
+    form.hargaJual !== "" &&
+    Number.isFinite(formBeli) &&
+    Number.isFinite(formJual);
+  const formProfit = formJual - formBeli;
+  const formMarginPct =
+    formBeli > 0 ? Math.round((formProfit / formBeli) * 100) : 0;
+
+  const statusTabs = [
+    { id: "SEMUA", label: "Semua", count: products.length },
+    {
+      id: "AMAN",
+      label: "Aman",
+      count: products.filter((p) => Number(p.stok) > Number(p.stokMinimum)).length,
+    },
+    {
+      id: "MENIPIS",
+      label: "Menipis",
+      count: products.filter((p) => Number(p.stok) <= Number(p.stokMinimum)).length,
+    },
+    {
+      id: "HABIS",
+      label: "Habis",
+      count: products.filter((p) => Number(p.stok) <= 0).length,
+    },
+  ];
+
   return (
-    <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="text-lg font-bold text-white">Daftar Produk</h3>
-            <span className="rounded-full bg-blue-500/15 px-2.5 py-0.5 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/20">
-              {loading
-                ? "..."
-                : `${sortedProducts.length} / ${products.length} produk`}
-            </span>
+    <div className="space-y-6">
+      {/* Executive Catalog Hero Header */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/[0.09] bg-linear-to-br from-[#16223D] via-[#121C33] to-[#0E1629] p-6 shadow-2xl shadow-black/30">
+        <div className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full bg-emerald-500/12 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/4 h-48 w-48 rounded-full bg-blue-500/12 blur-3xl" />
+
+        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/25 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300">
+              <IconPackage className="h-3.5 w-3.5" />
+              Katalog Inventaris
+            </div>
+            <h3 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
+              Manajemen Produk
+            </h3>
+            <p className="mt-1 text-sm text-slate-400">
+              Kelola harga beli, harga jual, margin keuntungan, arsip, dan stok setiap produk.
+            </p>
           </div>
-          <p className="mt-1 text-sm text-slate-400">
-            Kelola katalog, harga, margin, dan stok inventaris toko Anda.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onExportCSV}
-            className="rounded-xl border border-slate-700 bg-[#10172A] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-blue-500 hover:text-white"
-          >
-            Ekspor CSV
-          </button>
-
-          <button
-            type="button"
-            onClick={onExportExcel}
-            className="rounded-xl border border-slate-700 bg-[#10172A] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-500 hover:text-white"
-          >
-            Ekspor Excel
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleArchived}
-            className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
-              showArchived
-                ? "border-purple-400/40 bg-purple-500/20 text-purple-200"
-                : "border-slate-700 bg-[#10172A] text-slate-200 hover:border-purple-500 hover:text-white"
-            }`}
-          >
-            {showArchived ? "Tutup Arsip" : "Produk Diarsipkan"}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleForm}
-            className="rounded-xl bg-linear-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-500"
-          >
-            {showForm ? "Tutup Form" : "+ Tambah Produk"}
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-700 bg-[#10172A] p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <input
-          type="text"
-          value={searchTerm}
-          onChange={(e) => {
-            onSearchChange(e.target.value);
-            setPage(1);
-          }}
-          placeholder="Cari nama, kode, atau kategori..."
-          className={inputClass}
-        />
-
-        <select
-          value={selectedCategoryId === null ? "" : String(selectedCategoryId)}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (!val) onClearCategoryFilter();
-            else onSelectCategoryFilter(Number(val));
-            setPage(1);
-          }}
-          aria-label="Filter kategori"
-          className={inputClass}
-        >
-          <option value="">Semua Kategori</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.nama}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={stockFilter}
-          onChange={(e) => {
-            onStockFilterChange(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Filter status stok"
-          className={inputClass}
-        >
-          <option value="SEMUA">Semua Status Stok</option>
-          <option value="AMAN">Stok Aman</option>
-          <option value="MENIPIS">Stok Menipis & Habis</option>
-          <option value="HABIS">Stok Habis (0)</option>
-        </select>
-
-        <select
-          value={sortBy}
-          onChange={(e) => {
-            setSortBy(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Urutkan produk"
-          className={inputClass}
-        >
-          <option value="TERBARU">Urutkan: Terbaru</option>
-          <option value="STOK_ASC">Stok: Paling Sedikit</option>
-          <option value="STOK_DESC">Stok: Paling Banyak</option>
-          <option value="NAMA_ASC">Nama: A – Z</option>
-          <option value="HARGA_DESC">Harga Jual: Tertinggi</option>
-          <option value="HARGA_ASC">Harga Jual: Terendah</option>
-        </select>
-
-        {hasActiveFilter && (
-          <div className="sm:col-span-2 lg:col-span-4">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                onSearchChange("");
-                onStockFilterChange("SEMUA");
-                onClearCategoryFilter();
-                setSortBy("TERBARU");
-                setPage(1);
-              }}
-              className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+              onClick={onExportCSV}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-blue-400/40 hover:bg-white/[0.08]"
             >
-              Reset Filter & Urutan
+              <IconDownload />
+              CSV
+            </button>
+
+            <button
+              type="button"
+              onClick={onExportExcel}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/40 hover:bg-white/[0.08]"
+            >
+              <IconDownload />
+              Excel
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleArchived}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+                showArchived
+                  ? "border-purple-400/40 bg-purple-500/20 text-purple-200"
+                  : "border-white/[0.1] bg-white/[0.04] text-slate-200 hover:border-purple-400/40 hover:bg-white/[0.08]"
+              }`}
+            >
+              <IconArchive />
+              {showArchived ? "Tutup Arsip" : "Arsip"}
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleForm}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-linear-to-r from-emerald-500 to-teal-500 px-4 py-2.5 text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:from-emerald-400 hover:to-teal-400"
+            >
+              {showForm ? <IconX /> : <IconPlus className="h-3.5 w-3.5" />}
+              {showForm ? "Tutup Form" : "Tambah Produk"}
             </button>
           </div>
-        )}
-      </div>
+        </div>
 
+        {/* 4 Live Mini KPI Strip */}
+        <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 backdrop-blur-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Produk Tampil
+            </p>
+            <p className="mt-1 text-xl font-bold text-white tabular-nums">
+              {loading ? "..." : sortedProducts.length.toLocaleString("id-ID")}
+              <span className="ml-1.5 text-xs font-normal text-slate-500">
+                / {products.length}
+              </span>
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 backdrop-blur-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Total Unit
+            </p>
+            <p className="mt-1 text-xl font-bold text-blue-300 tabular-nums">
+              {loading ? "..." : filteredTotalUnits.toLocaleString("id-ID")}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 backdrop-blur-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Valuasi Jual
+            </p>
+            <p className="mt-1 truncate text-xl font-bold text-emerald-300 tabular-nums">
+              {loading ? "..." : formatCompactRupiah(filteredSellingValue)}
+            </p>
+          </div>
+
+          <div
+            className={`rounded-2xl border px-4 py-3 backdrop-blur-sm ${
+              filteredAttentionCount > 0
+                ? "border-amber-500/25 bg-amber-500/[0.06]"
+                : "border-emerald-500/20 bg-emerald-500/[0.05]"
+            }`}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Perlu Perhatian
+            </p>
+            <p
+              className={`mt-1 text-xl font-bold tabular-nums ${
+                filteredEmptyCount > 0
+                  ? "text-rose-300"
+                  : filteredLowOnlyCount > 0
+                  ? "text-amber-300"
+                  : "text-emerald-300"
+              }`}
+            >
+              {loading
+                ? "..."
+                : filteredAttentionCount === 0
+                ? "Semua Aman"
+                : `${filteredAttentionCount} produk`}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Archived Products Drawer */}
       {showArchived && (
-        <div className="mt-6 overflow-hidden rounded-2xl border border-purple-500/30 bg-[#10172A] shadow-lg shadow-black/10">
-          <div className="flex items-center justify-between border-b border-slate-700 bg-[#151E33] px-5 py-4">
-            <div>
-              <h3 className="text-base font-bold text-white">
-                Produk Diarsipkan
-              </h3>
-              <p className="text-xs text-slate-400">
-                Produk yang diarsipkan tetap tersimpan dan bisa dipulihkan kapan saja.
-              </p>
+        <section className="overflow-hidden rounded-2xl border border-purple-500/30 bg-linear-to-b from-[#171E36] to-[#11182C] shadow-xl shadow-black/25">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] bg-purple-500/[0.07] px-5 py-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300 ring-1 ring-purple-400/25">
+                <IconArchive className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  Produk Diarsipkan
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Data arsip tetap aman di database dan dapat dipulihkan kapan saja.
+                </p>
+              </div>
             </div>
 
-            <span className="rounded-full bg-purple-500/15 px-3 py-1 text-xs font-semibold text-purple-300 ring-1 ring-purple-500/20">
+            <span className="rounded-full bg-purple-500/15 px-3 py-1 text-xs font-semibold text-purple-200 ring-1 ring-purple-400/25 tabular-nums">
               {archivedProducts.length} produk
             </span>
           </div>
@@ -256,8 +393,8 @@ export default function ProductsPage({
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#151E33]/60 text-slate-400">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="border-b border-white/[0.06] bg-[#0B1120]/50 text-[11px] uppercase tracking-wider text-slate-400">
                   <tr>
                     <th className="px-5 py-3">Kode</th>
                     <th className="px-5 py-3">Nama Produk</th>
@@ -266,22 +403,22 @@ export default function ProductsPage({
                     <th className="px-5 py-3">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-700/60">
+                <tbody className="divide-y divide-white/[0.05]">
                   {archivedProducts.map((product) => (
                     <tr
                       key={product.id}
-                      className="transition-colors hover:bg-slate-800/70"
+                      className="transition-colors hover:bg-white/[0.03]"
                     >
-                      <td className="px-5 py-3 text-slate-300">
+                      <td className="px-5 py-3 font-mono text-xs text-slate-300">
                         {product.kode}
                       </td>
-                      <td className="px-5 py-3 font-medium text-white">
+                      <td className="px-5 py-3 font-semibold text-white">
                         {product.nama}
                       </td>
                       <td className="px-5 py-3 text-slate-300">
                         {product.category?.nama ?? "-"}
                       </td>
-                      <td className="px-5 py-3 text-slate-300">
+                      <td className="px-5 py-3 text-slate-300 tabular-nums">
                         {product.stok} {product.satuan}
                       </td>
                       <td className="px-5 py-3">
@@ -289,15 +426,17 @@ export default function ProductsPage({
                           <button
                             type="button"
                             onClick={() => onRestore(product.id)}
-                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-slate-950"
                           >
+                            <IconRotateCcw />
                             Pulihkan
                           </button>
                           <button
                             type="button"
                             onClick={() => onPermanentDelete(product)}
-                            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-300 ring-1 ring-rose-500/30 transition hover:bg-rose-500 hover:text-white"
                           >
+                            <IconTrash />
                             Hapus Permanen
                           </button>
                         </div>
@@ -308,25 +447,56 @@ export default function ProductsPage({
               </table>
             </div>
           )}
-        </div>
+        </section>
       )}
 
+      {/* Add / Edit Product Form */}
       {showForm && (
         <form
           onSubmit={onFormSubmit}
-          className="mt-6 rounded-2xl border border-slate-700 bg-[#10172A] p-5 text-white shadow-lg shadow-black/10 sm:p-6"
+          className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-linear-to-b from-[#152038] to-[#10182B] p-5 text-white shadow-2xl shadow-black/30 sm:p-6"
         >
-          <h4 className="mb-5 text-base font-bold text-white">
-            {editingId !== null ? "Edit Produk" : "Form Produk Baru"}
-          </h4>
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-linear-to-r from-emerald-400 via-teal-400 to-blue-500" />
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
+                {editingId !== null ? "Mode Edit" : "Produk Baru"}
+              </span>
+              <h4 className="mt-2 text-lg font-bold text-white">
+                {editingId !== null
+                  ? "Perbarui Informasi Produk"
+                  : "Tambah Produk ke Katalog"}
+              </h4>
+            </div>
+
+            {hasFormPrices && (
+              <div className="rounded-xl border border-white/[0.08] bg-[#0B1120]/80 px-3.5 py-2 text-xs tabular-nums">
+                <span className="text-slate-400">Estimasi Laba/Unit: </span>
+                <span
+                  className={`font-bold ${
+                    formProfit >= 0 ? "text-emerald-400" : "text-rose-400"
+                  }`}
+                >
+                  {formProfit >= 0 ? "+" : ""}
+                  {formatRupiah(formProfit)}
+                </span>
+                {formBeli > 0 && (
+                  <span className="ml-1.5 text-slate-400">
+                    ({formMarginPct}%)
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField label="Kode Produk" required>
               <input
                 name="kode"
                 value={form.kode}
                 onChange={onFormChange}
-                placeholder="Contoh: P1"
+                placeholder="Contoh: P001"
                 maxLength={50}
                 required
                 className={inputClass}
@@ -338,7 +508,7 @@ export default function ProductsPage({
                 name="nama"
                 value={form.nama}
                 onChange={onFormChange}
-                placeholder="Contoh: Mi Instan"
+                placeholder="Contoh: Mi Instan Goreng"
                 maxLength={150}
                 required
                 className={inputClass}
@@ -367,7 +537,7 @@ export default function ProductsPage({
                 name="satuan"
                 value={form.satuan}
                 onChange={onFormChange}
-                placeholder="pcs, botol, bungkus..."
+                placeholder="pcs, botol, bungkus, dus..."
                 maxLength={30}
                 required
                 className={inputClass}
@@ -436,11 +606,11 @@ export default function ProductsPage({
             </FormField>
           </div>
 
-          <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-white/[0.06] pt-4">
             <button
               type="button"
               onClick={onFormCancel}
-              className="rounded-xl border border-slate-600 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700"
+              className="rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/[0.08]"
             >
               Batal
             </button>
@@ -448,7 +618,7 @@ export default function ProductsPage({
             <button
               type="submit"
               disabled={saving || categories.length === 0}
-              className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl bg-linear-to-r from-emerald-500 to-teal-500 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:from-emerald-400 hover:to-teal-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving
                 ? "Menyimpan..."
@@ -460,159 +630,354 @@ export default function ProductsPage({
 
           {categories.length === 0 && (
             <p className="mt-3 text-sm text-amber-300">
-              Belum ada kategori. Tambahkan kategori terlebih dahulu.
+              Belum ada kategori. Tambahkan kategori terlebih dahulu di tab Kategori.
             </p>
           )}
         </form>
       )}
 
-      <div className="mt-6">
-        {loading ? (
-          <p className="py-10 text-center text-slate-500">
-            Memuat data produk...
-          </p>
-        ) : products.length === 0 ? (
-          <p className="py-10 text-center text-slate-500">
-            Belum ada produk yang terdaftar.
-          </p>
-        ) : sortedProducts.length === 0 ? (
-          <p className="py-10 text-center text-slate-400">
-            Tidak ada produk yang cocok dengan pencarian/filter.
-          </p>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-700 bg-[#10172A] text-slate-400">
-                    <th className="px-3 py-3 font-semibold">Produk</th>
-                    <th className="px-3 py-3 font-semibold">Kategori</th>
-                    <th className="px-3 py-3 font-semibold">Harga & Margin</th>
-                    <th className="px-3 py-3 font-semibold">Stok</th>
-                    <th className="px-3 py-3 font-semibold">Status</th>
-                    <th className="px-3 py-3 font-semibold">Aksi</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {paginatedProducts.map((product) => {
-                    const stok = Number(product.stok);
-                    const minimum = Number(product.stokMinimum);
-                    const isEmpty = stok <= 0;
-                    const isLow = stok > 0 && stok <= minimum;
-                    const margin =
-                      (Number(product.hargaJual) || 0) -
-                      (Number(product.hargaBeli) || 0);
-
-                    return (
-                      <tr
-                        key={product.id}
-                        className="border-b border-slate-700/60 transition-colors hover:bg-slate-800/70 last:border-0"
-                      >
-                        <td className="px-3 py-4">
-                          <p className="font-semibold text-white">
-                            {product.nama}
-                          </p>
-                          <p className="mt-0.5 text-xs text-slate-400">
-                            {product.kode}
-                          </p>
-                        </td>
-
-                        <td className="px-3 py-4">
-                          <span className="rounded-lg border border-slate-700 bg-[#10172A] px-2.5 py-1 text-xs text-slate-300">
-                            {product.category?.nama ?? "-"}
-                          </span>
-                        </td>
-
-                        <td className="px-3 py-4">
-                          <p className="font-semibold text-slate-100">
-                            {formatRupiah(product.hargaJual)}
-                          </p>
-                          <p className="mt-0.5 text-xs text-slate-400">
-                            Beli {formatRupiah(product.hargaBeli)} ·{" "}
-                            <span
-                              className={
-                                margin >= 0
-                                  ? "text-emerald-400"
-                                  : "text-red-400"
-                              }
-                            >
-                              {margin >= 0 ? "+" : ""}
-                              {formatRupiah(margin)}
-                            </span>
-                          </p>
-                        </td>
-
-                        <td className="px-3 py-4">
-                          <p className="font-semibold text-slate-200">
-                            {product.stok} {product.satuan}
-                          </p>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Min. {product.stokMinimum}
-                          </p>
-                        </td>
-
-                        <td className="px-3 py-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                              isEmpty
-                                ? "bg-red-500/15 text-red-400 ring-1 ring-red-500/25"
-                                : isLow
-                                ? "bg-amber-500/15 text-amber-400 ring-1 ring-amber-500/25"
-                                : "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/25"
-                            }`}
-                          >
-                            {isEmpty
-                              ? "Stok Habis"
-                              : isLow
-                              ? "Stok Menipis"
-                              : "Stok Aman"}
-                          </span>
-                        </td>
-
-                        <td className="px-3 py-4">
-                          <div className="flex flex-wrap gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onQuickRestock(product)}
-                              className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/25"
-                            >
-                              + Stok
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onEdit(product)}
-                              className="rounded-lg border border-blue-500/30 bg-blue-500/15 px-2.5 py-1.5 text-xs font-medium text-blue-400 transition hover:bg-blue-500/25"
-                            >
-                              Edit
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onDelete(product)}
-                              className="rounded-lg border border-red-500/30 bg-red-500/15 px-2.5 py-1.5 text-xs font-medium text-red-400 transition hover:bg-red-500/25"
-                            >
-                              Arsipkan
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+      {/* Main Catalog Surface: Filters + Table */}
+      <section className="rounded-2xl border border-white/[0.07] bg-linear-to-b from-[#152038]/95 to-[#11192D]/95 p-5 shadow-xl shadow-black/20 sm:p-6">
+        {/* Status Pill Bar + Dropdown Filters */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex flex-wrap rounded-xl border border-white/[0.07] bg-[#0B1120] p-1">
+              {statusTabs.map((tab) => {
+                const active = stockFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      onStockFilterChange(tab.id);
+                      setPage(1);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      active
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
+                        active
+                          ? "bg-white/20 text-white"
+                          : "bg-white/[0.05] text-slate-500"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            <Pagination
-              currentPage={safePage}
-              totalItems={sortedProducts.length}
-              pageSize={PAGE_SIZE}
-              onPageChange={setPage}
-            />
-          </>
-        )}
-      </div>
-    </section>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSearchChange("");
+                  onStockFilterChange("SEMUA");
+                  onClearCategoryFilter();
+                  setSortBy("TERBARU");
+                  setPage(1);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-blue-400/40 hover:text-white"
+              >
+                <IconX className="h-3 w-3" />
+                Reset Filter
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="relative md:col-span-6">
+              <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-500">
+                <IconSearch />
+              </span>
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => {
+                  onSearchChange(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Cari nama produk, kode SKU, atau kategori..."
+                className={`${inputClass} pl-10 pr-9`}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  aria-label="Hapus pencarian"
+                  onClick={() => {
+                    onSearchChange("");
+                    setPage(1);
+                  }}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                >
+                  <IconX className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="md:col-span-3">
+              <select
+                value={
+                  selectedCategoryId === null ? "" : String(selectedCategoryId)
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) onClearCategoryFilter();
+                  else onSelectCategoryFilter(Number(val));
+                  setPage(1);
+                }}
+                aria-label="Filter kategori"
+                className={inputClass}
+              >
+                <option value="">Semua Kategori</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-3">
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Urutkan produk"
+                className={inputClass}
+              >
+                <option value="TERBARU">Urutkan: Terbaru</option>
+                <option value="STOK_ASC">Stok: Paling Sedikit</option>
+                <option value="STOK_DESC">Stok: Paling Banyak</option>
+                <option value="NAMA_ASC">Nama: A – Z</option>
+                <option value="HARGA_DESC">Harga Jual: Tertinggi</option>
+                <option value="HARGA_ASC">Harga Jual: Terendah</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Product Table */}
+        <div className="mt-6">
+          {loading ? (
+            <div className="py-12 text-center text-sm text-slate-400">
+              Memuat katalog produk...
+            </div>
+          ) : products.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/[0.1] py-12 text-center">
+              <p className="text-sm font-semibold text-slate-300">
+                Belum ada produk di katalog Anda
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Klik tombol &ldquo;Tambah Produk&rdquo; di atas untuk mulai mencatat persediaan.
+              </p>
+            </div>
+          ) : sortedProducts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/[0.1] py-12 text-center">
+              <p className="text-sm font-semibold text-slate-300">
+                Tidak ada produk yang cocok
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Coba ubah kata kunci pencarian atau reset filter di atas.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
+                <table className="w-full min-w-[820px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-white/[0.07] bg-[#0B1120]/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <th className="px-4 py-3.5">Produk & SKU</th>
+                      <th className="px-4 py-3.5">Kategori</th>
+                      <th className="px-4 py-3.5">Harga & Margin</th>
+                      <th className="px-4 py-3.5">Level Stok</th>
+                      <th className="px-4 py-3.5">Status</th>
+                      <th className="px-4 py-3.5 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-white/[0.05]">
+                    {paginatedProducts.map((product) => {
+                      const stok = Number(product.stok);
+                      const minimum = Math.max(Number(product.stokMinimum), 1);
+                      const isEmpty = stok <= 0;
+                      const isLow = stok > 0 && stok <= Number(product.stokMinimum);
+                      const hargaBeli = Number(product.hargaBeli) || 0;
+                      const hargaJual = Number(product.hargaJual) || 0;
+                      const margin = hargaJual - hargaBeli;
+                      const marginPct =
+                        hargaBeli > 0 ? Math.round((margin / hargaBeli) * 100) : null;
+                      const stockBarPct = Math.min(
+                        100,
+                        Math.round((stok / (minimum * 2)) * 100)
+                      );
+
+                      const initials = (product.nama || "PR")
+                        .trim()
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((w) => w[0]?.toUpperCase() || "")
+                        .join("");
+
+                      return (
+                        <tr
+                          key={product.id}
+                          className="group transition-colors hover:bg-white/[0.03]"
+                        >
+                          <td className="px-4 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-[#0B1120] text-xs font-bold text-blue-300">
+                                {initials || "PR"}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-white">
+                                  {product.nama}
+                                </p>
+                                <span className="mt-0.5 inline-block rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-slate-400">
+                                  {product.kode}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <span className="inline-flex rounded-lg border border-white/[0.08] bg-[#0B1120]/70 px-2.5 py-1 text-xs font-medium text-slate-300">
+                              {product.category?.nama ?? "-"}
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-4 tabular-nums">
+                            <p className="font-bold text-slate-100">
+                              {formatRupiah(hargaJual)}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-400">
+                              Beli {formatRupiah(hargaBeli)} ·{" "}
+                              <span
+                                className={
+                                  margin >= 0
+                                    ? "font-semibold text-emerald-400"
+                                    : "font-semibold text-rose-400"
+                                }
+                              >
+                                {margin >= 0 ? "+" : ""}
+                                {formatRupiah(margin)}
+                                {marginPct !== null ? ` (${marginPct}%)` : ""}
+                              </span>
+                            </p>
+                          </td>
+
+                          <td className="px-4 py-4 tabular-nums">
+                            <div className="w-32">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span className="font-bold text-slate-100">
+                                  {product.stok}{" "}
+                                  <span className="text-xs font-normal text-slate-400">
+                                    {product.satuan}
+                                  </span>
+                                </span>
+                                <span className="text-[11px] text-slate-500">
+                                  Min {product.stokMinimum}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    isEmpty
+                                      ? "bg-rose-500"
+                                      : isLow
+                                      ? "bg-amber-400"
+                                      : "bg-emerald-400"
+                                  }`}
+                                  style={{
+                                    width: `${stok > 0 ? Math.max(stockBarPct, 8) : 0}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                isEmpty
+                                  ? "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/25"
+                                  : isLow
+                                  ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/25"
+                                  : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25"
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  isEmpty
+                                    ? "bg-rose-400"
+                                    : isLow
+                                    ? "bg-amber-400"
+                                    : "bg-emerald-400"
+                                }`}
+                              />
+                              {isEmpty
+                                ? "Stok Habis"
+                                : isLow
+                                ? "Stok Menipis"
+                                : "Stok Aman"}
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onQuickRestock(product)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/12 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/25 transition hover:bg-emerald-500 hover:text-slate-950"
+                              >
+                                <IconPlus className="h-3 w-3" />
+                                Stok
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => onEdit(product)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-blue-500/12 px-2.5 py-1.5 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/25 transition hover:bg-blue-500 hover:text-white"
+                              >
+                                <IconEdit className="h-3 w-3" />
+                                Edit
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => onDelete(product)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-rose-500/12 px-2.5 py-1.5 text-xs font-semibold text-rose-300 ring-1 ring-rose-500/25 transition hover:bg-rose-500 hover:text-white"
+                              >
+                                <IconArchive className="h-3 w-3" />
+                                Arsip
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                currentPage={safePage}
+                totalItems={sortedProducts.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setPage}
+              />
+            </>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
