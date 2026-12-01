@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ExcelJS from "exceljs";
 import Auth from "./Auth.jsx";
 
@@ -14,6 +14,13 @@ const initialForm = {
   stok: "0",
   stokMinimum: "5",
   categoryId: "",
+};
+
+const initialStockForm = {
+  productId: "",
+  jenis: "MASUK",
+  jumlah: "1",
+  catatan: "",
 };
 
 function formatRupiah(value) {
@@ -49,69 +56,8 @@ function App() {
     }
   });
 
-  const apiFetch = useCallback(async (url, options = {}) => {
-    const headers = new Headers(options.headers || {});
+  const fetchSeqRef = useRef(0);
 
-    if (auth?.token) {
-      headers.set("Authorization", `Bearer ${auth.token}`);
-    }
-
-    const response = await fetch(url, {
-      ...options,
-      headers,
-    });
-
-    if (response.status === 401) {
-      sessionStorage.removeItem("smartstock_auth");
-      setAuth(null);
-
-      throw new Error(
-        "Sesi login berakhir atau tidak valid. Silakan login kembali."
-      );
-    }
-
-    return response;
-  }, [auth]);
-
-  function handleLogin(data) {
-    if (!data?.token || !data?.user || !data?.business) {
-      throw new Error("Data login dari server tidak lengkap.");
-    }
-
-    const session = {
-      token: data.token,
-      user: data.user,
-      business: data.business,
-    };
-
-    sessionStorage.setItem(
-      "smartstock_auth",
-      JSON.stringify(session)
-    );
-
-    setAuth(session);
-    setError("");
-    setSuccess("");
-  }
-
-  function handleLogout() {
-    sessionStorage.removeItem("smartstock_auth");
-
-    setAuth(null);
-    setProducts([]);
-    setCategories([]);
-    setArchivedProducts([]);
-    setStockMovements([]);
-    setSelectedCategoryId(null);
-    setActivePage("dashboard");
-    setShowArchived(false);
-    setShowForm(false);
-    setEditingId(null);
-    setForm(initialForm);
-    setError("");
-    setSuccess("");
-    setLoading(false);
-  }
   const [activePage, setActivePage] = useState("dashboard");
   const [products, setProducts] = useState([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
@@ -131,15 +77,86 @@ function App() {
   const [stockSaving, setStockSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState(""); 
   const [stockFilter, setStockFilter] = useState("SEMUA");
-  const [stockForm, setStockForm] = useState({
-  
-    productId: "",
-    jenis: "MASUK",
-    jumlah: "1",
-    catatan: "",
-  });
+  const [stockForm, setStockForm] = useState(initialStockForm);
+
+  const resetTenantState = useCallback(() => {
+    fetchSeqRef.current += 1;
+    setProducts([]);
+    setCategories([]);
+    setArchivedProducts([]);
+    setStockMovements([]);
+    setSelectedCategoryId(null);
+    setNewCategoryName("");
+    setSearchTerm("");
+    setStockFilter("SEMUA");
+    setStockForm(initialStockForm);
+    setActivePage("dashboard");
+    setShowArchived(false);
+    setShowForm(false);
+    setEditingId(null);
+    setForm(initialForm);
+    setError("");
+    setSuccess("");
+  }, []);
+
+  const apiFetch = useCallback(async (url, options = {}) => {
+    const headers = new Headers(options.headers || {});
+
+    if (auth?.token) {
+      headers.set("Authorization", `Bearer ${auth.token}`);
+    }
+
+    const response = await fetch(url, {
+      cache: "no-store",
+      ...options,
+      headers,
+    });
+
+    if (response.status === 401) {
+      sessionStorage.removeItem("smartstock_auth");
+      resetTenantState();
+      setAuth(null);
+      setLoading(false);
+
+      throw new Error(
+        "Sesi login berakhir atau tidak valid. Silakan login kembali."
+      );
+    }
+
+    return response;
+  }, [auth, resetTenantState]);
+
+  function handleLogin(data) {
+    if (!data?.token || !data?.user || !data?.business) {
+      throw new Error("Data login dari server tidak lengkap.");
+    }
+
+    const session = {
+      token: data.token,
+      user: data.user,
+      business: data.business,
+    };
+
+    sessionStorage.setItem(
+      "smartstock_auth",
+      JSON.stringify(session)
+    );
+
+    resetTenantState();
+    setLoading(true);
+    setAuth(session);
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem("smartstock_auth");
+    resetTenantState();
+    setAuth(null);
+    setLoading(false);
+  }
 
   const fetchData = useCallback(async () => {
+    const requestId = ++fetchSeqRef.current;
+
     try {
       setLoading(true);
       setError("");
@@ -151,6 +168,8 @@ function App() {
           apiFetch(`${API_URL}/stock`),
         ]);
 
+      if (requestId !== fetchSeqRef.current) return;
+
       if (
         !productResponse.ok ||
         !categoryResponse.ok ||
@@ -159,14 +178,20 @@ function App() {
         throw new Error("Gagal mengambil data dari server.");
       }
 
-      const productData = await productResponse.json();
-      const categoryData = await categoryResponse.json();
-      const stockData = await stockResponse.json();
+      const [productData, categoryData, stockData] = await Promise.all([
+        productResponse.json(),
+        categoryResponse.json(),
+        stockResponse.json(),
+      ]);
+
+      if (requestId !== fetchSeqRef.current) return;
 
       setProducts(productData);
       setCategories(categoryData);
       setStockMovements(stockData);
     } catch (err) {
+      if (requestId !== fetchSeqRef.current) return;
+
       if (err instanceof TypeError) {
         setError(
           "Tidak dapat terhubung ke server. Periksa koneksi internet atau status backend."
@@ -175,7 +200,9 @@ function App() {
         setError(err?.message || "Gagal mengambil data dari server.");
       }
     } finally {
-      setLoading(false);
+      if (requestId === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [apiFetch]);
 
@@ -306,7 +333,7 @@ async function handlePermanentDeleteProduct(product) {
   return () => {
     cancelled = true;
   };
-}, [auth?.token, fetchData]);
+}, [auth?.token, auth?.business?.id, fetchData]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -1062,6 +1089,19 @@ const maxStock = Math.max(
   <span>Kategori</span>
 </button>
 
+<button
+  type="button"
+  onClick={() => setActivePage("stock")}
+  className={`mt-1 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition ${
+    activePage === "stock"
+      ? "border border-blue-400/10 bg-linear-to-r from-blue-500/20 to-violet-500/10 font-semibold text-blue-300"
+      : "text-slate-400 hover:bg-slate-800 hover:text-white"
+  }`}
+>
+  <span>🔄</span>
+  <span>Riwayat Stok</span>
+</button>
+
   <div className="mt-auto rounded-xl border border-slate-800 bg-[#151E33] p-4">
     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
       Usaha Aktif
@@ -1084,7 +1124,9 @@ const maxStock = Math.max(
         ? "Overview"
         : activePage === "products"
         ? "Produk"
-        : "Kategori"}
+        : activePage === "categories"
+        ? "Kategori"
+        : "Riwayat Stok"}
     </p>
 
     <h2 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -1092,7 +1134,9 @@ const maxStock = Math.max(
     ? "Dashboard"
     : activePage === "products"
     ? "Produk"
-    : "Kategori"}
+    : activePage === "categories"
+    ? "Kategori"
+    : "Riwayat Pergerakan Stok"}
 </h2>
 
     <p className="mt-1 text-sm text-slate-400">
@@ -1125,7 +1169,7 @@ const maxStock = Math.max(
 
         <nav
           aria-label="Navigasi utama mobile"
-          className="grid grid-cols-3 gap-2 border-b border-slate-800 bg-[#10172A] px-4 py-3 md:hidden"
+          className="grid grid-cols-2 gap-2 border-b border-slate-800 bg-[#10172A] px-4 py-3 sm:grid-cols-4 md:hidden"
         >
           <button
             type="button"
@@ -1161,6 +1205,18 @@ const maxStock = Math.max(
             }`}
           >
             🗂️ Kategori
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActivePage("stock")}
+            className={`rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition ${
+              activePage === "stock"
+                ? "border border-blue-400/20 bg-linear-to-r from-blue-500/20 to-violet-500/10 text-blue-300"
+                : "text-slate-400 hover:bg-slate-800 hover:text-white"
+            }`}
+          >
+            🔄 Riwayat Stok
           </button>
         </nav>
 
@@ -1335,12 +1391,16 @@ const maxStock = Math.max(
 </section>
 )}
 
-{activePage === "dashboard" && (
+{activePage === "stock" && (
           <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
             <div>
               <h3 className="text-lg font-bold text-white">Pergerakan Stok</h3>
               <p className="mt-1 text-sm text-slate-400">
-                Catat penambahan atau pengurangan stok produk.
+                Catat penambahan atau pengurangan stok produk untuk{" "}
+                <span className="font-medium text-slate-200">
+                  {auth?.business?.nama || "usaha Anda"}
+                </span>
+                .
               </p>
             </div>
 
@@ -1410,6 +1470,12 @@ const maxStock = Math.max(
                 >
                   {stockSaving ? "Menyimpan..." : "Simpan Pergerakan Stok"}
                 </button>
+
+                {!loading && products.length === 0 && (
+                  <p className="mt-3 text-sm text-amber-300">
+                    Belum ada produk di toko ini. Tambahkan produk terlebih dahulu untuk mencatat pergerakan stok.
+                  </p>
+                )}
               </div>
             </form>
           </section>
@@ -1832,12 +1898,24 @@ const maxStock = Math.max(
           </section>
           )}
           
-          {activePage === "dashboard" && (
+          {activePage === "stock" && (
           <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
-            <h3 className="text-lg font-bold text-white">Riwayat Pergerakan Stok</h3>
-            <p className="mt-1 text-sm text-slate-400">
-              Catatan transaksi stok masuk dan keluar.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-white">Riwayat Pergerakan Stok</h3>
+                <p className="mt-1 text-sm text-slate-400">
+                  Catatan transaksi stok masuk dan keluar untuk{" "}
+                  <span className="font-medium text-slate-200">
+                    {auth?.business?.nama || "usaha Anda"}
+                  </span>
+                  .
+                </p>
+              </div>
+
+              <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/20">
+                {loading ? "..." : `${stockMovements.length} transaksi`}
+              </span>
+            </div>
 
             <div className="mt-5 overflow-x-auto">
               <table className="w-full min-w-[650px] text-left text-sm">
