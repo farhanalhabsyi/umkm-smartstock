@@ -3,6 +3,13 @@ import { FormField, Pagination, inputClass } from "./ui.jsx";
 
 const PAGE_SIZE = 15;
 
+function toLocalDateInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function StockHistoryPage({
   businessName,
   products,
@@ -25,6 +32,32 @@ export default function StockHistoryPage({
   onExportStockExcel,
 }) {
   const [page, setPage] = useState(1);
+
+  const selectedProduct = products.find(
+    (p) => Number(p.id) === Number(stockForm.productId)
+  );
+  const parsedQty = Number(stockForm.jumlah);
+  const validQty = Number.isInteger(parsedQty) && parsedQty > 0;
+  const currentStock = selectedProduct ? Number(selectedProduct.stok) : 0;
+  const projectedStock = selectedProduct && validQty
+    ? stockForm.jenis === "MASUK"
+      ? currentStock + parsedQty
+      : currentStock - parsedQty
+    : null;
+  const isInsufficientStock =
+    selectedProduct &&
+    stockForm.jenis === "KELUAR" &&
+    validQty &&
+    parsedQty > currentStock;
+
+  function applyDatePreset(daysBack) {
+    const today = new Date();
+    const start = new Date();
+    start.setDate(today.getDate() - daysBack);
+    onStockDateFromChange(toLocalDateInput(start));
+    onStockDateToChange(toLocalDateInput(today));
+    setPage(1);
+  }
 
   const filteredStockMovements = stockMovements.filter((movement) => {
     const keyword = stockSearch.trim().toLowerCase();
@@ -52,6 +85,14 @@ export default function StockHistoryPage({
 
     return matchesSearch && matchesType && matchesFrom && matchesTo;
   });
+
+  const totalMasukUnits = filteredStockMovements
+    .filter((m) => m.jenis === "MASUK")
+    .reduce((sum, m) => sum + (Number(m.jumlah) || 0), 0);
+
+  const totalKeluarUnits = filteredStockMovements
+    .filter((m) => m.jenis === "KELUAR")
+    .reduce((sum, m) => sum + (Number(m.jumlah) || 0), 0);
 
   const hasActiveStockFilter =
     Boolean(stockSearch.trim()) ||
@@ -98,7 +139,8 @@ export default function StockHistoryPage({
               <option value="">Pilih produk</option>
               {products.map((product) => (
                 <option key={product.id} value={product.id}>
-                  {product.kode} - {product.nama} (Stok: {product.stok})
+                  {product.kode} - {product.nama} (Stok: {product.stok}{" "}
+                  {product.satuan})
                 </option>
               ))}
             </select>
@@ -112,8 +154,8 @@ export default function StockHistoryPage({
               required
               className={inputClass}
             >
-              <option value="MASUK">Stok Masuk</option>
-              <option value="KELUAR">Stok Keluar</option>
+              <option value="MASUK">Stok Masuk (+)</option>
+              <option value="KELUAR">Stok Keluar (-)</option>
             </select>
           </FormField>
 
@@ -136,16 +178,59 @@ export default function StockHistoryPage({
               value={stockForm.catatan}
               onChange={onStockChange}
               maxLength={255}
-              placeholder="Contoh: Pembelian barang"
+              placeholder="Contoh: Pembelian supplier / penjualan harian"
               className={inputClass}
             />
           </FormField>
 
+          {selectedProduct && projectedStock !== null && (
+            <div
+              className={`sm:col-span-2 rounded-xl border px-4 py-3 text-sm ${
+                isInsufficientStock
+                  ? "border-red-500/30 bg-red-500/10 text-red-300"
+                  : "border-slate-700 bg-[#10172A] text-slate-300"
+              }`}
+            >
+              {isInsufficientStock ? (
+                <p>
+                  ⚠️ Stok tidak mencukupi! Stok tersedia saat ini hanya{" "}
+                  <span className="font-bold text-white">
+                    {currentStock} {selectedProduct.satuan}
+                  </span>
+                  .
+                </p>
+              ) : (
+                <p>
+                  Preview stok{" "}
+                  <span className="font-semibold text-white">
+                    {selectedProduct.nama}
+                  </span>
+                  :{" "}
+                  <span className="font-semibold text-slate-200">
+                    {currentStock} {selectedProduct.satuan}
+                  </span>{" "}
+                  →{" "}
+                  <span
+                    className={`font-bold ${
+                      stockForm.jenis === "MASUK"
+                        ? "text-emerald-400"
+                        : "text-amber-300"
+                    }`}
+                  >
+                    {projectedStock} {selectedProduct.satuan}
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="sm:col-span-2">
             <button
               type="submit"
-              disabled={stockSaving || products.length === 0}
-              className="rounded-xl bg-linear-to-r from-blue-600 to-violet-600 px-5 py-2.5 font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:from-blue-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={
+                stockSaving || products.length === 0 || isInsufficientStock
+              }
+              className="rounded-xl bg-linear-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:from-blue-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {stockSaving ? "Menyimpan..." : "Simpan Pergerakan Stok"}
             </button>
@@ -163,9 +248,16 @@ export default function StockHistoryPage({
       <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-white">
-              Riwayat Pergerakan Stok
-            </h3>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="text-lg font-bold text-white">
+                Riwayat Pergerakan Stok
+              </h3>
+              <span className="rounded-full bg-blue-500/15 px-2.5 py-0.5 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/20">
+                {loading
+                  ? "..."
+                  : `${filteredStockMovements.length} / ${stockMovements.length} transaksi`}
+              </span>
+            </div>
             <p className="mt-1 text-sm text-slate-400">
               Catatan transaksi stok masuk dan keluar untuk{" "}
               <span className="font-medium text-slate-200">
@@ -176,16 +268,11 @@ export default function StockHistoryPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/20">
-              {loading
-                ? "..."
-                : `${filteredStockMovements.length} / ${stockMovements.length} transaksi`}
-            </span>
             <button
               type="button"
               onClick={() => onExportStockCSV(filteredStockMovements)}
               disabled={filteredStockMovements.length === 0}
-              className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl border border-slate-700 bg-[#10172A] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-blue-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               Ekspor CSV
             </button>
@@ -193,74 +280,140 @@ export default function StockHistoryPage({
               type="button"
               onClick={() => onExportStockExcel(filteredStockMovements)}
               disabled={filteredStockMovements.length === 0}
-              className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl border border-slate-700 bg-[#10172A] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               Ekspor Excel
             </button>
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-700 bg-[#10172A] p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <input
-            type="text"
-            value={stockSearch}
-            onChange={(e) => {
-              onStockSearchChange(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Cari produk, kode, atau catatan..."
-            className={inputClass}
-          />
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-slate-700/80 bg-[#10172A] px-4 py-3">
+            <p className="text-xs text-slate-400">Transaksi Ditampilkan</p>
+            <p className="mt-1 text-xl font-bold text-white">
+              {loading ? "..." : filteredStockMovements.length.toLocaleString("id-ID")}
+            </p>
+          </div>
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3">
+            <p className="text-xs text-emerald-300/80">Total Unit Masuk</p>
+            <p className="mt-1 text-xl font-bold text-emerald-400">
+              {loading ? "..." : `+${totalMasukUnits.toLocaleString("id-ID")}`}
+            </p>
+          </div>
+          <div className="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
+            <p className="text-xs text-red-300/80">Total Unit Keluar</p>
+            <p className="mt-1 text-xl font-bold text-red-400">
+              {loading ? "..." : `-${totalKeluarUnits.toLocaleString("id-ID")}`}
+            </p>
+          </div>
+        </div>
 
-          <select
-            value={stockTypeFilter}
-            onChange={(e) => {
-              onStockTypeFilterChange(e.target.value);
-              setPage(1);
-            }}
-            className={inputClass}
-          >
-            <option value="SEMUA">Semua Jenis Transaksi</option>
-            <option value="MASUK">Stok Masuk</option>
-            <option value="KELUAR">Stok Keluar</option>
-          </select>
+        <div className="mt-4 space-y-3 rounded-xl border border-slate-700 bg-[#10172A] p-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-slate-400">
+                Pencarian
+              </span>
+              <input
+                type="text"
+                value={stockSearch}
+                onChange={(e) => {
+                  onStockSearchChange(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Produk, kode, atau catatan..."
+                className={inputClass}
+              />
+            </label>
 
-          <input
-            type="date"
-            value={stockDateFrom}
-            onChange={(e) => {
-              onStockDateFromChange(e.target.value);
-              setPage(1);
-            }}
-            aria-label="Dari tanggal"
-            className={inputClass}
-          />
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-slate-400">
+                Jenis Transaksi
+              </span>
+              <select
+                value={stockTypeFilter}
+                onChange={(e) => {
+                  onStockTypeFilterChange(e.target.value);
+                  setPage(1);
+                }}
+                className={inputClass}
+              >
+                <option value="SEMUA">Semua Jenis</option>
+                <option value="MASUK">Stok Masuk</option>
+                <option value="KELUAR">Stok Keluar</option>
+              </select>
+            </label>
 
-          <input
-            type="date"
-            value={stockDateTo}
-            onChange={(e) => {
-              onStockDateToChange(e.target.value);
-              setPage(1);
-            }}
-            aria-label="Sampai tanggal"
-            className={inputClass}
-          />
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-slate-400">
+                Dari Tanggal
+              </span>
+              <input
+                type="date"
+                value={stockDateFrom}
+                onChange={(e) => {
+                  onStockDateFromChange(e.target.value);
+                  setPage(1);
+                }}
+                className={inputClass}
+              />
+            </label>
 
-          {hasActiveStockFilter && (
-            <div className="sm:col-span-2 lg:col-span-4">
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-slate-400">
+                Sampai Tanggal
+              </span>
+              <input
+                type="date"
+                value={stockDateTo}
+                onChange={(e) => {
+                  onStockDateToChange(e.target.value);
+                  setPage(1);
+                }}
+                className={inputClass}
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-slate-500">Periode cepat:</span>
+              <button
+                type="button"
+                onClick={() => applyDatePreset(0)}
+                className="rounded-lg border border-slate-700 bg-[#151E33] px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-blue-500 hover:text-white"
+              >
+                Hari Ini
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDatePreset(7)}
+                className="rounded-lg border border-slate-700 bg-[#151E33] px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-blue-500 hover:text-white"
+              >
+                7 Hari
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDatePreset(30)}
+                className="rounded-lg border border-slate-700 bg-[#151E33] px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-blue-500 hover:text-white"
+              >
+                30 Hari
+              </button>
+            </div>
+
+            {hasActiveStockFilter && (
               <button
                 type="button"
                 onClick={() => {
                   onResetStockFilters();
                   setPage(1);
                 }}
-                className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
               >
-                Reset Filter Riwayat
+                Reset Filter
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         <div className="mt-5 overflow-x-auto">
@@ -320,8 +473,17 @@ export default function StockHistoryPage({
                           : "Stok Keluar"}
                       </span>
                     </td>
-                    <td className="px-3 py-4 font-medium text-slate-200">
-                      {movement.jumlah} {movement.product?.satuan ?? ""}
+                    <td className="px-3 py-4 font-semibold">
+                      <span
+                        className={
+                          movement.jenis === "MASUK"
+                            ? "text-emerald-400"
+                            : "text-red-400"
+                        }
+                      >
+                        {movement.jenis === "MASUK" ? "+" : "-"}
+                        {movement.jumlah} {movement.product?.satuan ?? ""}
+                      </span>
                     </td>
                     <td className="px-3 py-4 text-slate-300">
                       {movement.catatan || "-"}
