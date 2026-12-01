@@ -19,6 +19,7 @@ export default function Auth({ onLogin }) {
   const [registerForm, setRegisterForm] = useState(initialRegisterForm);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -90,7 +91,7 @@ try {
         throw new Error("Respons login tidak lengkap.");
       }
 
-      onLogin(data);
+      onLogin(data, rememberMe);
     } catch (err) {
       setError(err.message || "Login gagal. Silakan coba kembali.");
     } finally {
@@ -364,6 +365,16 @@ try {
                     placeholder="Masukkan password"
                     className={inputClass}
                   />
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2.5 text-sm text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(event) => setRememberMe(event.target.checked)}
+                    className="h-4 w-4 rounded border-slate-600 bg-[#10172A] accent-blue-600"
+                  />
+                  <span>Ingat saya di perangkat ini</span>
                 </label>
 
                 {error && (

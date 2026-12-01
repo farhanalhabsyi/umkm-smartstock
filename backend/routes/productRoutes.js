@@ -259,27 +259,48 @@ router.put("/:id", async (req, res) => {
       data.categoryId = category.id;
     }
 
-    const result = await prisma.product.updateMany({
-      where: {
-        id,
-        businessId: req.user.businessId,
-      },
-      data,
+    const product = await prisma.$transaction(async (tx) => {
+      const existing = await tx.product.findFirst({
+        where: {
+          id,
+          businessId: req.user.businessId,
+        },
+        select: {
+          id: true,
+          stok: true,
+        },
+      });
+
+      if (!existing) {
+        return null;
+      }
+
+      const updated = await tx.product.update({
+        where: { id: existing.id },
+        data,
+        include: { category: true },
+      });
+
+      if (data.stok !== undefined && data.stok !== existing.stok) {
+        const diff = data.stok - existing.stok;
+        await tx.stockMovement.create({
+          data: {
+            productId: existing.id,
+            jenis: diff > 0 ? "MASUK" : "KELUAR",
+            jumlah: Math.abs(diff),
+            catatan: "Penyesuaian stok via edit produk",
+          },
+        });
+      }
+
+      return updated;
     });
 
-    if (result.count === 0) {
+    if (!product) {
       return res.status(404).json({
         message: "Produk tidak ditemukan.",
       });
     }
-
-    const product = await prisma.product.findFirst({
-      where: {
-        id,
-        businessId: req.user.businessId,
-      },
-      include: { category: true },
-    });
 
     return res.json({
       message: "Produk berhasil diperbarui.",
