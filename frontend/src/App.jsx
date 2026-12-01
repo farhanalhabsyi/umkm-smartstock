@@ -798,6 +798,7 @@ function App() {
 
           {activePage === "dashboard" && (
             <DashboardPage
+              businessName={auth?.business?.nama}
               products={products}
               categories={categories}
               stockMovements={stockMovements}
