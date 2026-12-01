@@ -3,3 +3,11 @@ node_modules
 .env
 
 /generated/prisma
+
+# Temporary database audit and migration files
+/prisma/*.sql
+/prisma/*.txt
+
+# Local backup files
+*.bak
+*.before-*

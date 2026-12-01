@@ -1,13 +1,22 @@
 
 const express = require("express");
 const prisma = require("../lib/prisma");
+const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// GET: melihat riwayat pergerakan stok
+// Semua endpoint stok wajib menggunakan autentikasi
+router.use(authMiddleware);
+
+// GET: melihat riwayat stok milik bisnis yang login
 router.get("/", async (req, res) => {
   try {
     const movements = await prisma.stockMovement.findMany({
+      where: {
+        product: {
+          businessId: req.user.businessId,
+        },
+      },
       include: {
         product: {
           select: {
@@ -18,13 +27,16 @@ router.get("/", async (req, res) => {
           },
         },
       },
-      orderBy: { tanggal: "desc" },
+      orderBy: {
+        tanggal: "desc",
+      },
     });
 
-    res.json(movements);
+    return res.json(movements);
   } catch (error) {
     console.error("Gagal mengambil riwayat stok:", error);
-    res.status(500).json({
+
+    return res.status(500).json({
       message: "Gagal mengambil riwayat pergerakan stok.",
     });
   }
@@ -67,12 +79,19 @@ router.post("/", async (req, res) => {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const product = await tx.product.findUnique({
-        where: { id },
+      // Pastikan produk dimiliki bisnis yang sedang login
+      const product = await tx.product.findFirst({
+        where: {
+          id,
+          businessId: req.user.businessId,
+          aktif: true,
+        },
       });
 
       if (!product) {
-        const error = new Error("Produk tidak ditemukan.");
+        const error = new Error(
+          "Produk tidak ditemukan atau tidak tersedia dalam bisnis Anda."
+        );
         error.statusCode = 404;
         throw error;
       }
@@ -87,10 +106,34 @@ router.post("/", async (req, res) => {
 
       const perubahan = tipe === "MASUK" ? qty : -qty;
 
-      const updatedProduct = await tx.product.update({
-        where: { id },
+      const updatedProduct = await tx.product.updateMany({
+        where: {
+          id,
+          businessId: req.user.businessId,
+          aktif: true,
+          ...(tipe === "KELUAR"
+            ? { stok: { gte: qty } }
+            : {}),
+        },
         data: {
-          stok: { increment: perubahan },
+          stok: {
+            increment: perubahan,
+          },
+        },
+      });
+
+      if (updatedProduct.count === 0) {
+        const error = new Error(
+          "Stok tidak mencukupi atau produk tidak lagi tersedia."
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const currentProduct = await tx.product.findFirst({
+        where: {
+          id,
+          businessId: req.user.businessId,
         },
       });
 
@@ -113,10 +156,13 @@ router.post("/", async (req, res) => {
         },
       });
 
-      return { updatedProduct, movement };
+      return {
+        updatedProduct: currentProduct,
+        movement,
+      };
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       message:
         tipe === "MASUK"
           ? "Stok masuk berhasil dicatat."
@@ -135,7 +181,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Gagal mencatat pergerakan stok.",
     });
   }

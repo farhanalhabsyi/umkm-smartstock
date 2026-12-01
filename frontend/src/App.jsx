@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import ExcelJS from "exceljs";
+import Auth from "./Auth.jsx";
 
 const API_URL =
 import.meta.env.VITE_API_URL || "http://localhost:3000/api";
@@ -24,6 +25,93 @@ function formatRupiah(value) {
 }
 
 function App() {
+  const [auth, setAuth] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("smartstock_auth");
+
+      if (!saved) return null;
+
+      const parsed = JSON.parse(saved);
+
+      if (
+        !parsed ||
+        typeof parsed.token !== "string" ||
+        !parsed.token
+      ) {
+        sessionStorage.removeItem("smartstock_auth");
+        return null;
+      }
+
+      return parsed;
+    } catch {
+      sessionStorage.removeItem("smartstock_auth");
+      return null;
+    }
+  });
+
+  const apiFetch = useCallback(async (url, options = {}) => {
+    const headers = new Headers(options.headers || {});
+
+    if (auth?.token) {
+      headers.set("Authorization", `Bearer ${auth.token}`);
+    }
+
+    const response = await fetch(url, {
+      ...options,
+      headers,
+    });
+
+    if (response.status === 401) {
+      sessionStorage.removeItem("smartstock_auth");
+      setAuth(null);
+
+      throw new Error(
+        "Sesi login berakhir atau tidak valid. Silakan login kembali."
+      );
+    }
+
+    return response;
+  }, [auth]);
+
+  function handleLogin(data) {
+    if (!data?.token || !data?.user || !data?.business) {
+      throw new Error("Data login dari server tidak lengkap.");
+    }
+
+    const session = {
+      token: data.token,
+      user: data.user,
+      business: data.business,
+    };
+
+    sessionStorage.setItem(
+      "smartstock_auth",
+      JSON.stringify(session)
+    );
+
+    setAuth(session);
+    setError("");
+    setSuccess("");
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem("smartstock_auth");
+
+    setAuth(null);
+    setProducts([]);
+    setCategories([]);
+    setArchivedProducts([]);
+    setStockMovements([]);
+    setSelectedCategoryId(null);
+    setActivePage("dashboard");
+    setShowArchived(false);
+    setShowForm(false);
+    setEditingId(null);
+    setForm(initialForm);
+    setError("");
+    setSuccess("");
+    setLoading(false);
+  }
   const [activePage, setActivePage] = useState("dashboard");
   const [products, setProducts] = useState([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
@@ -38,7 +126,7 @@ function App() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [stockMovements, setStockMovements] = useState([]);
-  const [stockLoading, setStockLoading] = useState(false);
+  const [stockLoading] = useState(false);
   const [stockSaving, setStockSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState(""); 
   const [stockFilter, setStockFilter] = useState("SEMUA");
@@ -50,16 +138,16 @@ function App() {
     catatan: "",
   });
 
-  async function fetchData() {
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
       const [productResponse, categoryResponse, stockResponse] =
         await Promise.all([
-          fetch(`${API_URL}/products`),
-          fetch(`${API_URL}/categories`),
-          fetch(`${API_URL}/stock`),
+          apiFetch(`${API_URL}/products`),
+          apiFetch(`${API_URL}/categories`),
+          apiFetch(`${API_URL}/stock`),
         ]);
 
       if (
@@ -77,18 +165,18 @@ const stockData = await stockResponse.json();
 setProducts(productData);
 setCategories(categoryData);
 setStockMovements(stockData);
-    } catch (err) {
-      setError(
-        "Tidak dapat terhubung ke backend. Pastikan server berjalan di localhost:3000."
-      );
-    } finally {
+    } catch {
+  setError(
+    "Tidak dapat terhubung ke backend. Pastikan server berjalan di localhost:3000."
+  );
+} finally {
       setLoading(false);
     }
-  }
+  }, [apiFetch]);
 
   async function fetchArchivedProducts() {
   try {
-    const response = await fetch(`${API_URL}/products/archived`);
+    const response = await apiFetch(`${API_URL}/products/archived`);
 
     if (!response.ok) {
       throw new Error("Gagal mengambil produk arsip.");
@@ -107,7 +195,7 @@ async function handleRestoreProduct(id) {
     setError("");
     setSuccess("");
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_URL}/products/${id}/restore`,
       {
         method: "PATCH",
@@ -140,7 +228,7 @@ async function handlePermanentDeleteProduct(product) {
     setError("");
     setSuccess("");
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_URL}/products/${product.id}/permanent`,
       {
         method: "DELETE",
@@ -163,8 +251,20 @@ async function handlePermanentDeleteProduct(product) {
 }
 
   useEffect(() => {
-    fetchData();
-  }, []);
+  if (!auth?.token) return;
+
+  let cancelled = false;
+
+  Promise.resolve().then(() => {
+    if (!cancelled) {
+      return fetchData();
+    }
+  });
+
+  return () => {
+    cancelled = true;
+  };
+}, [auth?.token, fetchData]);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -191,7 +291,7 @@ async function handleStockSubmit(event) {
   setSuccess("");
 
   try {
-    const response = await fetch(`${API_URL}/stock`, {
+    const response = await apiFetch(`${API_URL}/stock`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -261,7 +361,7 @@ const handleExportCSV = async () => {
     setSuccess("");
 
     // Ambil data produk yang diarsipkan langsung dari backend
-    const response = await fetch(`${API_URL}/products/archived`);
+    const response = await apiFetch(`${API_URL}/products/archived`);
 
     if (!response.ok) {
       throw new Error("Gagal mengambil data produk arsip.");
@@ -352,7 +452,7 @@ const handleExportExcel = async () => {
     setError("");
     setSuccess("");
 
-    const response = await fetch(`${API_URL}/products/archived`);
+    const response = await apiFetch(`${API_URL}/products/archived`);
 
     if (!response.ok) {
       throw new Error("Gagal mengambil data produk arsip.");
@@ -713,7 +813,7 @@ async function handleDelete(product) {
   setSuccess("");
 
   try {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_URL}/products/${product.id}`,
       {
         method: "DELETE",
@@ -760,7 +860,7 @@ async function handleSubmit(event) {
 
     const wasEditing = editingId !== null;
 
-    const response = await fetch(
+    const response = await apiFetch(
       wasEditing
         ? `${API_URL}/products/${editingId}`
         : `${API_URL}/products`,
@@ -848,6 +948,9 @@ const totalInventoryValue = products.reduce(
   0
 );
 
+  if (!auth?.token) {
+    return <Auth onLogin={handleLogin} />;
+  }
 const totalSellingValue = products.reduce(
   (total, product) =>
     total +
@@ -950,6 +1053,13 @@ const maxStock = Math.max(
     </p>
   </div>
 
+  <button
+    type="button"
+    onClick={handleLogout}
+    className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 font-semibold text-red-300 transition hover:bg-red-500/20"
+  >
+    Keluar
+  </button>
   <button
     onClick={fetchData}
     disabled={loading}

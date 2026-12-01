@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,32 +8,86 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum EmailOtpPurpose {
+  REGISTER
+  PASSWORD_RESET
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  nama            String    @db.VarChar(100)
+  email           String    @unique @db.VarChar(191)
+  passwordHash    String    @db.VarChar(255)
+  emailVerifiedAt DateTime?
+
+  pendingBusinessName        String? @db.VarChar(150)
+  pendingBusinessDescription String? @db.VarChar(255)
+
+  business        Business?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Business {
+  id          Int        @id @default(autoincrement())
+  nama        String     @db.VarChar(150)
+  deskripsi   String?    @db.VarChar(255)
+  ownerId     Int?       @unique
+  owner       User?      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  categories  Category[]
+  products    Product[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model EmailOtp {
+  id        Int             @id @default(autoincrement())
+  email     String          @db.VarChar(191)
+  codeHash  String          @db.VarChar(255)
+  purpose   EmailOtpPurpose
+  attempts  Int             @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime        @default(now())
+
+  @@index([email, purpose])
+  @@index([expiresAt])
+}
+
 model Category {
-  id        Int       @id @default(autoincrement())
-  nama      String    @unique @db.VarChar(100)
-  products  Product[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id         Int        @id @default(autoincrement())
+  nama       String     @db.VarChar(100)
+  businessId Int?
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  products   Product[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@unique([businessId, nama])
 }
 
 model Product {
   id             Int             @id @default(autoincrement())
-  kode           String          @unique @db.VarChar(50)
+  kode           String          @db.VarChar(50)
   nama           String          @db.VarChar(150)
   satuan         String          @default("pcs") @db.VarChar(30)
   hargaBeli      Decimal         @db.Decimal(12, 2)
   hargaJual      Decimal         @db.Decimal(12, 2)
   stok           Int             @default(0)
   stokMinimum    Int             @default(5)
-  aktif           Boolean        @default(true)
+  aktif          Boolean         @default(true)
+  businessId     Int?
+  business       Business?       @relation(fields: [businessId], references: [id], onDelete: Restrict)
   categoryId     Int
   category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   stockMovements StockMovement[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
+  @@unique([businessId, kode])
   @@index([nama])
   @@index([categoryId])
+  @@index([businessId])
 }
 
 model StockMovement {

@@ -1,25 +1,35 @@
 
 const express = require("express");
 const prisma = require("../lib/prisma");
+const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// GET: mengambil semua produk
+// Semua endpoint produk wajib menggunakan autentikasi
+router.use(authMiddleware);
+
+// GET: mengambil produk aktif milik bisnis yang login
 router.get("/", async (req, res) => {
   try {
     const products = await prisma.product.findMany({
-      where: { aktif: true },
+      where: {
+        businessId: req.user.businessId,
+        aktif: true,
+      },
       include: { category: true },
       orderBy: { id: "desc" },
     });
-    res.json(products);
+
+    return res.json(products);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Gagal mengambil data produk." });
+    console.error("Get products error:", error);
+    return res.status(500).json({
+      message: "Gagal mengambil data produk.",
+    });
   }
 });
 
-// POST: menambahkan produk
+// POST: menambahkan produk untuk bisnis yang login
 router.post("/", async (req, res) => {
   try {
     const {
@@ -34,55 +44,117 @@ router.post("/", async (req, res) => {
     } = req.body;
 
     if (
-      !kode ||
-      !nama ||
+      typeof kode !== "string" ||
+      !kode.trim() ||
+      typeof nama !== "string" ||
+      !nama.trim() ||
       hargaBeli == null ||
       hargaJual == null ||
       categoryId == null
     ) {
       return res.status(400).json({
-        message:
-          "Kode, nama, harga beli, harga jual, dan kategori wajib diisi.",
+        message: "Kode, nama, harga beli, harga jual, dan kategori wajib diisi.",
+      });
+    }
+
+    const hargaBeliNum = Number(hargaBeli);
+    const hargaJualNum = Number(hargaJual);
+    const stokNum = Number(stok ?? 0);
+    const stokMinimumNum = Number(stokMinimum ?? 5);
+    const categoryIdNum = Number(categoryId);
+
+    if (
+      !Number.isFinite(hargaBeliNum) ||
+      hargaBeliNum < 0 ||
+      !Number.isFinite(hargaJualNum) ||
+      hargaJualNum < 0
+    ) {
+      return res.status(400).json({
+        message: "Harga harus berupa angka nonnegatif.",
+      });
+    }
+
+    if (
+      !Number.isInteger(stokNum) ||
+      stokNum < 0 ||
+      !Number.isInteger(stokMinimumNum) ||
+      stokMinimumNum < 0
+    ) {
+      return res.status(400).json({
+        message: "Stok dan stok minimum harus berupa bilangan bulat nonnegatif.",
+      });
+    }
+
+    if (!Number.isInteger(categoryIdNum) || categoryIdNum <= 0) {
+      return res.status(400).json({
+        message: "Kategori tidak valid.",
+      });
+    }
+
+    if (
+      satuan !== undefined &&
+      (typeof satuan !== "string" || !satuan.trim())
+    ) {
+      return res.status(400).json({
+        message: "Satuan tidak boleh kosong.",
+      });
+    }
+
+    const category = await prisma.category.findFirst({
+      where: {
+        id: categoryIdNum,
+        businessId: req.user.businessId,
+      },
+      select: { id: true },
+    });
+
+    if (!category) {
+      return res.status(400).json({
+        message: "Kategori tidak ditemukan dalam bisnis Anda.",
       });
     }
 
     const product = await prisma.product.create({
       data: {
-        kode,
-        nama,
-        satuan: satuan || "pcs",
-        hargaBeli,
-        hargaJual,
-        stok: Number(stok ?? 0),
-        stokMinimum: Number(stokMinimum ?? 5),
-        categoryId: Number(categoryId),
+        kode: kode.trim(),
+        nama: nama.trim(),
+        satuan: satuan?.trim() || "pcs",
+        hargaBeli: hargaBeliNum,
+        hargaJual: hargaJualNum,
+        stok: stokNum,
+        stokMinimum: stokMinimumNum,
+        categoryId: category.id,
+        businessId: req.user.businessId,
       },
+      include: { category: true },
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Produk berhasil ditambahkan.",
       data: product,
     });
   } catch (error) {
-    console.error(error);
+    console.error("Create product error:", error);
 
     if (error.code === "P2002") {
       return res.status(409).json({
-        message: "Kode produk sudah digunakan.",
+        message: "Kode produk sudah digunakan dalam bisnis ini.",
       });
     }
 
     if (error.code === "P2003" || error.code === "P2025") {
       return res.status(400).json({
-        message: "Kategori yang dipilih tidak ditemukan.",
+        message: "Kategori yang dipilih tidak valid.",
       });
     }
 
-    res.status(500).json({ message: "Gagal menambahkan produk." });
+    return res.status(500).json({
+      message: "Gagal menambahkan produk.",
+    });
   }
 });
 
-// PUT: mengedit produk berdasarkan ID
+// PUT: mengedit produk milik bisnis yang login
 router.put("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -170,66 +242,87 @@ router.put("/:id", async (req, res) => {
         });
       }
 
-      data.categoryId = value;
+      const category = await prisma.category.findFirst({
+        where: {
+          id: value,
+          businessId: req.user.businessId,
+        },
+        select: { id: true },
+      });
+
+      if (!category) {
+        return res.status(400).json({
+          message: "Kategori tidak ditemukan dalam bisnis Anda.",
+        });
+      }
+
+      data.categoryId = category.id;
     }
 
-    const product = await prisma.product.update({
-      where: { id },
+    const result = await prisma.product.updateMany({
+      where: {
+        id,
+        businessId: req.user.businessId,
+      },
       data,
-      include: { category: true },
     });
 
-    res.json({
-      message: "Produk berhasil diperbarui.",
-      data: product,
-    });
-  } catch (error) {
-    console.error(error);
-
-    if (error.code === "P2002") {
-      return res.status(409).json({
-        message: "Kode produk sudah digunakan.",
-      });
-    }
-
-    if (error.code === "P2003") {
-      return res.status(400).json({
-        message: "Kategori yang dipilih tidak ditemukan.",
-      });
-    }
-
-    if (error.code === "P2025") {
+    if (result.count === 0) {
       return res.status(404).json({
         message: "Produk tidak ditemukan.",
       });
     }
 
-    res.status(500).json({
+    const product = await prisma.product.findFirst({
+      where: {
+        id,
+        businessId: req.user.businessId,
+      },
+      include: { category: true },
+    });
+
+    return res.json({
+      message: "Produk berhasil diperbarui.",
+      data: product,
+    });
+  } catch (error) {
+    console.error("Update product error:", error);
+
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        message: "Kode produk sudah digunakan dalam bisnis ini.",
+      });
+    }
+
+    return res.status(500).json({
       message: "Gagal memperbarui produk.",
     });
   }
 });
 
-// GET: mengambil semua produk yang diarsipkan
+// GET: mengambil produk arsip milik bisnis yang login
 router.get("/archived", async (req, res) => {
   try {
     const products = await prisma.product.findMany({
-      where: { aktif: false },
+      where: {
+        businessId: req.user.businessId,
+        aktif: false,
+      },
       include: { category: true },
       orderBy: { id: "desc" },
     });
 
-    res.json(products);
+    return res.json(products);
   } catch (error) {
-    console.error("Gagal mengambil produk arsip:", error);
+    console.error("Get archived products error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Gagal mengambil produk yang diarsipkan.",
     });
   }
 });
 
-// PATCH: memulihkan produk yang diarsipkan
+// PATCH: memulihkan produk arsip milik bisnis yang login
 router.patch("/:id/restore", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -240,42 +333,43 @@ router.patch("/:id/restore", async (req, res) => {
       });
     }
 
-    const product = await prisma.product.findUnique({
-      where: { id },
+    const result = await prisma.product.updateMany({
+      where: {
+        id,
+        businessId: req.user.businessId,
+        aktif: false,
+      },
+      data: { aktif: true },
     });
 
-    if (!product) {
+    if (result.count === 0) {
       return res.status(404).json({
-        message: "Produk tidak ditemukan.",
+        message: "Produk arsip tidak ditemukan.",
       });
     }
 
-    if (product.aktif) {
-      return res.status(400).json({
-        message: "Produk sudah aktif.",
-      });
-    }
-
-    const restoredProduct = await prisma.product.update({
-      where: { id },
-      data: { aktif: true },
+    const product = await prisma.product.findFirst({
+      where: {
+        id,
+        businessId: req.user.businessId,
+      },
       include: { category: true },
     });
 
-    res.json({
+    return res.json({
       message: "Produk berhasil dipulihkan.",
-      data: restoredProduct,
+      data: product,
     });
   } catch (error) {
-    console.error("Gagal memulihkan produk:", error);
+    console.error("Restore product error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Gagal memulihkan produk.",
     });
   }
-}); 
+});
 
- // DELETE: mengarsipkan produk agar riwayat stok tetap aman
+// DELETE: mengarsipkan produk milik bisnis yang login
 router.delete("/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -286,40 +380,34 @@ router.delete("/:id", async (req, res) => {
       });
     }
 
-    const product = await prisma.product.findUnique({
-      where: { id },
-    });
-
-    if (!product) {
-      return res.status(404).json({
-        message: "Produk tidak ditemukan.",
-      });
-    }
-
-    if (!product.aktif) {
-      return res.status(400).json({
-        message: "Produk sudah diarsipkan.",
-      });
-    }
-
-    await prisma.product.update({
-      where: { id },
+    const result = await prisma.product.updateMany({
+      where: {
+        id,
+        businessId: req.user.businessId,
+        aktif: true,
+      },
       data: { aktif: false },
     });
 
-    res.json({
+    if (result.count === 0) {
+      return res.status(404).json({
+        message: "Produk aktif tidak ditemukan.",
+      });
+    }
+
+    return res.json({
       message: "Produk berhasil diarsipkan.",
     });
   } catch (error) {
-    console.error("Gagal mengarsipkan produk:", error);
+    console.error("Archive product error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Gagal mengarsipkan produk.",
     });
   }
 });
 
-// DELETE PERMANEN: menghapus produk beserta riwayat pergerakan stok
+// DELETE PERMANEN: menghapus produk arsip dan riwayat stoknya
 router.delete("/:id/permanent", async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -330,8 +418,15 @@ router.delete("/:id/permanent", async (req, res) => {
       });
     }
 
-    const product = await prisma.product.findUnique({
-      where: { id },
+    const product = await prisma.product.findFirst({
+      where: {
+        id,
+        businessId: req.user.businessId,
+      },
+      select: {
+        id: true,
+        aktif: true,
+      },
     });
 
     if (!product) {
@@ -348,24 +443,42 @@ router.delete("/:id/permanent", async (req, res) => {
 
     await prisma.$transaction(async (tx) => {
       await tx.stockMovement.deleteMany({
-        where: { productId: id },
+        where: {
+          productId: id,
+          product: {
+            businessId: req.user.businessId,
+          },
+        },
       });
 
-      await tx.product.delete({
-        where: { id },
+      const deletedProduct = await tx.product.deleteMany({
+        where: {
+          id,
+          businessId: req.user.businessId,
+          aktif: false,
+        },
       });
+
+      if (deletedProduct.count === 0) {
+        throw new Error("PRODUCT_NOT_FOUND_OR_CHANGED");
+      }
     });
-
-    res.json({
+    return res.json({
       message: "Produk dan seluruh riwayat stok berhasil dihapus permanen.",
     });
   } catch (error) {
-    console.error("Gagal menghapus produk permanen:", error);
+    console.error("Permanent delete product error:", error);
 
-    res.status(500).json({
+    if (error.message === "PRODUCT_NOT_FOUND_OR_CHANGED") {
+      return res.status(404).json({
+        message: "Produk tidak ditemukan atau statusnya berubah.",
+      });
+    }
+
+    return res.status(500).json({
       message: "Gagal menghapus produk permanen.",
     });
   }
 });
 
-  module.exports = router;
+module.exports = router;

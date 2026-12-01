@@ -1,16 +1,38 @@
-
-const categoryRoutes = require("./routes/categoryRoutes");
-const productRoutes = require("./routes/productRoutes");
-const express = require("express");
-const cors = require("cors");
-const stockRoutes = require("./routes/stockRoutes");
 require("dotenv").config();
 
-const app = express();
-const prisma = require("./lib/prisma");
+const express = require("express");
+const cors = require("cors");
 
-app.use(cors());
+
+const authRoutes = require("./routes/authRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
+const productRoutes = require("./routes/productRoutes");
+const stockRoutes = require("./routes/stockRoutes");
+
+const app = express();
+
+const allowedOrigins = [
+  "https://umkm-smartstock.vercel.app",
+  "http://localhost:5173",
+];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(null, false);
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    optionsSuccessStatus: 204,
+  })
+);
 app.use(express.json());
+
+app.use("/api/auth", authRoutes);
 
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
@@ -22,23 +44,6 @@ app.get("/", (req, res) => {
   });
 });
 
-app.get("/api/test-db", async (req, res) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-
-    res.json({
-      success: true,
-      message: "Koneksi database berhasil!",
-    });
-  } catch (error) {
-    console.error("Database error:", error);
-
-    res.status(500).json({
-      success: false,
-      message: "Koneksi database gagal.",
-    });
-  }
-});
 
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
