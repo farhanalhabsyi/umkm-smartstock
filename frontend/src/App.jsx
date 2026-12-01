@@ -967,6 +967,9 @@ function App() {
           {activePage === "settings" && (
             <SettingsPage
               email={auth?.user?.email}
+              userName={auth?.user?.nama}
+              businessName={auth?.business?.nama}
+              rememberMe={Boolean(auth?.rememberMe)}
               profileForm={profileForm}
               profileSaving={profileSaving}
               passwordForm={passwordForm}
