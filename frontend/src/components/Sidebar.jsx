@@ -1,9 +1,73 @@
+function NavIcon({ id, className = "h-4 w-4" }) {
+  switch (id) {
+    case "dashboard":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="7" height="9" rx="1.5" />
+          <rect x="14" y="3" width="7" height="5" rx="1.5" />
+          <rect x="14" y="12" width="7" height="9" rx="1.5" />
+          <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        </svg>
+      );
+    case "products":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M16.5 9.4 7.55 4.24" />
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+          <polyline points="3.29 7 12 12 20.71 7" />
+          <line x1="12" y1="22" x2="12" y2="12" />
+        </svg>
+      );
+    case "categories":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+        </svg>
+      );
+    case "stock":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="17 1 21 5 17 9" />
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+          <polyline points="7 23 3 19 7 15" />
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+        </svg>
+      );
+    default:
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      );
+  }
+}
+
+function IconRefresh({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="23 4 23 10 17 10" />
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+    </svg>
+  );
+}
+
+function IconLogout({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
 const MENU_ITEMS = [
-  { id: "dashboard", icon: "▦", label: "Dashboard" },
-  { id: "products", icon: "📦", label: "Produk" },
-  { id: "categories", icon: "🗂️", label: "Kategori" },
-  { id: "stock", icon: "🔄", label: "Riwayat Stok" },
-  { id: "settings", icon: "⚙️", label: "Pengaturan" },
+  { id: "dashboard", label: "Dashboard" },
+  { id: "products", label: "Produk" },
+  { id: "categories", label: "Kategori" },
+  { id: "stock", label: "Riwayat Stok" },
+  { id: "settings", label: "Pengaturan" },
 ];
 
 const PAGE_META = {
@@ -15,50 +79,79 @@ const PAGE_META = {
 };
 
 export function Sidebar({ activePage, onSelectPage, auth }) {
+  const initials = (auth?.business?.nama || "SS")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("");
+
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-800 bg-[#10172A] p-6 text-white md:flex">
-      <div className="mb-12 flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-linear-to-br from-blue-500 to-violet-600 text-2xl shadow-lg shadow-blue-500/20">
-          📦
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/[0.07] bg-[#0D1426] p-5 text-white md:flex">
+      <div className="mb-10 flex items-center gap-3 px-1">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-blue-500 via-indigo-500 to-violet-600 text-white shadow-lg shadow-blue-500/25 ring-1 ring-white/15">
+          <NavIcon id="products" className="h-5 w-5" />
         </div>
         <div>
-          <h1 className="text-lg font-bold tracking-wide">SmartStock</h1>
-          <p className="text-xs text-slate-400">Inventory Management System</p>
+          <h1 className="text-base font-extrabold tracking-tight text-white">
+            SmartStock
+          </h1>
+          <p className="text-[11px] font-medium text-slate-400">
+            Inventory Suite
+          </p>
         </div>
       </div>
 
-      <p className="mb-4 px-3 text-xs font-semibold uppercase tracking-widest text-slate-500">
-        Menu utama
+      <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+        Menu Utama
       </p>
 
-      <div className="space-y-1.5">
-        {MENU_ITEMS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelectPage(item.id)}
-            className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition ${
-              activePage === item.id
-                ? "border border-blue-400/10 bg-linear-to-r from-blue-500/20 to-violet-500/10 font-semibold text-blue-300 shadow-sm"
-                : "text-slate-400 hover:bg-slate-800 hover:text-white"
-            }`}
-          >
-            <span>{item.icon}</span>
-            <span>{item.label}</span>
-          </button>
-        ))}
+      <div className="space-y-1">
+        {MENU_ITEMS.map((item) => {
+          const active = activePage === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectPage(item.id)}
+              className={`group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm transition ${
+                active
+                  ? "border border-blue-400/20 bg-linear-to-r from-blue-500/20 via-indigo-500/12 to-transparent font-semibold text-white shadow-sm"
+                  : "border border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-100"
+              }`}
+            >
+              {active && (
+                <span className="absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 rounded-r-full bg-blue-400" />
+              )}
+              <span
+                className={
+                  active
+                    ? "text-blue-300"
+                    : "text-slate-500 transition group-hover:text-slate-300"
+                }
+              >
+                <NavIcon id={item.id} />
+              </span>
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="mt-auto rounded-xl border border-slate-800 bg-[#151E33] p-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Usaha Aktif
-        </p>
-        <p className="mt-1 truncate text-sm font-bold text-white">
-          {auth?.business?.nama || "SmartStock"}
-        </p>
-        <p className="mt-1 truncate text-xs text-slate-400">
-          {auth?.user?.nama || auth?.user?.email || ""}
-        </p>
+      <div className="mt-auto rounded-2xl border border-white/[0.07] bg-linear-to-b from-[#151F36] to-[#11192C] p-3.5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-xs font-bold text-blue-300 ring-1 ring-blue-400/25">
+            {initials || "SS"}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-xs font-bold text-white">
+              {auth?.business?.nama || "SmartStock"}
+            </p>
+            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+              {auth?.user?.nama || auth?.user?.email || ""}
+            </p>
+          </div>
+        </div>
       </div>
     </aside>
   );
@@ -68,23 +161,17 @@ export function TopHeader({ activePage, auth, loading, onRefresh, onLogout }) {
   const meta = PAGE_META[activePage] || PAGE_META.dashboard;
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-[#151E33] px-5 py-6 shadow-lg sm:px-8">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] bg-[#10182C]/90 px-5 py-4 backdrop-blur-md sm:px-8">
       <div className="min-w-0">
-        <p className="text-sm text-slate-400">
-          {auth?.business?.nama || "Manajemen Toko"} / {meta.breadcrumb}
+        <p className="text-xs font-medium text-slate-400">
+          {auth?.business?.nama || "Manajemen Toko"}{" "}
+          <span className="text-slate-600">/</span>{" "}
+          <span className="text-slate-300">{meta.breadcrumb}</span>
         </p>
 
-        <h2 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+        <h2 className="mt-0.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
           {meta.title}
         </h2>
-
-        <p className="mt-1 text-sm text-slate-400">
-          Selamat datang,{" "}
-          <span className="font-medium text-slate-200">
-            {auth?.user?.nama || "Pengguna"}
-          </span>
-          {auth?.business?.nama ? ` · ${auth.business.nama}` : ""}
-        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -92,15 +179,18 @@ export function TopHeader({ activePage, auth, loading, onRefresh, onLogout }) {
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 font-semibold text-slate-200 transition hover:border-blue-500 hover:bg-slate-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-blue-400/40 hover:bg-white/[0.08] disabled:opacity-50"
         >
-          {loading ? "Memuat..." : "↻ Refresh"}
+          <IconRefresh className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          {loading ? "Memuat..." : "Refresh"}
         </button>
+
         <button
           type="button"
           onClick={onLogout}
-          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 font-semibold text-red-300 transition hover:bg-red-500/20"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 transition hover:border-rose-400/50 hover:bg-rose-500/20"
         >
+          <IconLogout className="h-3.5 w-3.5" />
           Keluar
         </button>
       </div>
@@ -112,24 +202,28 @@ export function MobileNav({ activePage, onSelectPage }) {
   return (
     <nav
       aria-label="Navigasi utama mobile"
-      className="grid grid-cols-2 gap-2 border-b border-slate-800 bg-[#10172A] px-4 py-3 sm:grid-cols-5 md:hidden"
+      className="grid grid-cols-2 gap-2 border-b border-white/[0.07] bg-[#0D1426] px-4 py-3 sm:grid-cols-5 md:hidden"
     >
-      {MENU_ITEMS.map((item, idx) => (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => onSelectPage(item.id)}
-          className={`rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition ${
-            idx === MENU_ITEMS.length - 1 ? "col-span-2 sm:col-span-1" : ""
-          } ${
-            activePage === item.id
-              ? "border border-blue-400/20 bg-linear-to-r from-blue-500/20 to-violet-500/10 text-blue-300"
-              : "text-slate-400 hover:bg-slate-800 hover:text-white"
-          }`}
-        >
-          {item.icon} {item.label}
-        </button>
-      ))}
+      {MENU_ITEMS.map((item, idx) => {
+        const active = activePage === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelectPage(item.id)}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+              idx === MENU_ITEMS.length - 1 ? "col-span-2 sm:col-span-1" : ""
+            } ${
+              active
+                ? "border border-blue-400/25 bg-blue-500/15 text-blue-200"
+                : "border border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white"
+            }`}
+          >
+            <NavIcon id={item.id} className="h-3.5 w-3.5" />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
     </nav>
   );
 }

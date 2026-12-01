@@ -10,6 +10,65 @@ function toLocalDateInput(date) {
   return `${year}-${month}-${day}`;
 }
 
+function IconArrows({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="17 1 21 5 17 9" />
+      <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+      <polyline points="7 23 3 19 7 15" />
+      <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+    </svg>
+  );
+}
+
+function IconDownload({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  );
+}
+
+function IconSearch({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="11" cy="11" r="8" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </svg>
+  );
+}
+
+function IconArrowUpCircle({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="16 12 12 8 8 12" />
+      <line x1="12" y1="16" x2="12" y2="8" />
+    </svg>
+  );
+}
+
+function IconArrowDownCircle({ className = "h-4 w-4" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="8 12 12 16 16 12" />
+      <line x1="12" y1="8" x2="12" y2="16" />
+    </svg>
+  );
+}
+
+function IconX({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  );
+}
+
 export default function StockHistoryPage({
   businessName,
   products,
@@ -39,11 +98,12 @@ export default function StockHistoryPage({
   const parsedQty = Number(stockForm.jumlah);
   const validQty = Number.isInteger(parsedQty) && parsedQty > 0;
   const currentStock = selectedProduct ? Number(selectedProduct.stok) : 0;
-  const projectedStock = selectedProduct && validQty
-    ? stockForm.jenis === "MASUK"
-      ? currentStock + parsedQty
-      : currentStock - parsedQty
-    : null;
+  const projectedStock =
+    selectedProduct && validQty
+      ? stockForm.jenis === "MASUK"
+        ? currentStock + parsedQty
+        : currentStock - parsedQty
+      : null;
   const isInsufficientStock =
     selectedProduct &&
     stockForm.jenis === "KELUAR" &&
@@ -57,6 +117,10 @@ export default function StockHistoryPage({
     onStockDateFromChange(toLocalDateInput(start));
     onStockDateToChange(toLocalDateInput(today));
     setPage(1);
+  }
+
+  function setField(name, value) {
+    onStockChange({ target: { name, value } });
   }
 
   const filteredStockMovements = stockMovements.filter((movement) => {
@@ -94,6 +158,8 @@ export default function StockHistoryPage({
     .filter((m) => m.jenis === "KELUAR")
     .reduce((sum, m) => sum + (Number(m.jumlah) || 0), 0);
 
+  const netUnits = totalMasukUnits - totalKeluarUnits;
+
   const hasActiveStockFilter =
     Boolean(stockSearch.trim()) ||
     stockTypeFilter !== "SEMUA" ||
@@ -111,159 +177,23 @@ export default function StockHistoryPage({
   );
 
   return (
-    <>
-      <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
-        <div>
-          <h3 className="text-lg font-bold text-white">Pergerakan Stok</h3>
-          <p className="mt-1 text-sm text-slate-400">
-            Catat penambahan atau pengurangan stok produk untuk{" "}
-            <span className="font-medium text-slate-200">
-              {businessName || "usaha Anda"}
-            </span>
-            .
-          </p>
-        </div>
+    <div className="space-y-6">
+      {/* Executive Stock Ledger Hero */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/[0.09] bg-linear-to-br from-[#16223D] via-[#121C33] to-[#0E1629] p-6 shadow-2xl shadow-black/30">
+        <div className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full bg-blue-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/4 h-48 w-48 rounded-full bg-emerald-500/10 blur-3xl" />
 
-        <form
-          onSubmit={onStockSubmit}
-          className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2"
-        >
-          <FormField label="Pilih Produk" required>
-            <select
-              name="productId"
-              value={stockForm.productId}
-              onChange={onStockChange}
-              required
-              className={inputClass}
-            >
-              <option value="">Pilih produk</option>
-              {products.map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.kode} - {product.nama} (Stok: {product.stok}{" "}
-                  {product.satuan})
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label="Jenis Pergerakan" required>
-            <select
-              name="jenis"
-              value={stockForm.jenis}
-              onChange={onStockChange}
-              required
-              className={inputClass}
-            >
-              <option value="MASUK">Stok Masuk (+)</option>
-              <option value="KELUAR">Stok Keluar (-)</option>
-            </select>
-          </FormField>
-
-          <FormField label="Jumlah" required>
-            <input
-              name="jumlah"
-              type="number"
-              min="1"
-              step="1"
-              value={stockForm.jumlah}
-              onChange={onStockChange}
-              required
-              className={inputClass}
-            />
-          </FormField>
-
-          <FormField label="Catatan">
-            <input
-              name="catatan"
-              value={stockForm.catatan}
-              onChange={onStockChange}
-              maxLength={255}
-              placeholder="Contoh: Pembelian supplier / penjualan harian"
-              className={inputClass}
-            />
-          </FormField>
-
-          {selectedProduct && projectedStock !== null && (
-            <div
-              className={`sm:col-span-2 rounded-xl border px-4 py-3 text-sm ${
-                isInsufficientStock
-                  ? "border-red-500/30 bg-red-500/10 text-red-300"
-                  : "border-slate-700 bg-[#10172A] text-slate-300"
-              }`}
-            >
-              {isInsufficientStock ? (
-                <p>
-                  ⚠️ Stok tidak mencukupi! Stok tersedia saat ini hanya{" "}
-                  <span className="font-bold text-white">
-                    {currentStock} {selectedProduct.satuan}
-                  </span>
-                  .
-                </p>
-              ) : (
-                <p>
-                  Preview stok{" "}
-                  <span className="font-semibold text-white">
-                    {selectedProduct.nama}
-                  </span>
-                  :{" "}
-                  <span className="font-semibold text-slate-200">
-                    {currentStock} {selectedProduct.satuan}
-                  </span>{" "}
-                  →{" "}
-                  <span
-                    className={`font-bold ${
-                      stockForm.jenis === "MASUK"
-                        ? "text-emerald-400"
-                        : "text-amber-300"
-                    }`}
-                  >
-                    {projectedStock} {selectedProduct.satuan}
-                  </span>
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="sm:col-span-2">
-            <button
-              type="submit"
-              disabled={
-                stockSaving || products.length === 0 || isInsufficientStock
-              }
-              className="rounded-xl bg-linear-to-r from-blue-600 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:from-blue-500 hover:to-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {stockSaving ? "Menyimpan..." : "Simpan Pergerakan Stok"}
-            </button>
-
-            {!loading && products.length === 0 && (
-              <p className="mt-3 text-sm text-amber-300">
-                Belum ada produk di toko ini. Tambahkan produk terlebih dahulu
-                untuk mencatat pergerakan stok.
-              </p>
-            )}
-          </div>
-        </form>
-      </section>
-
-      <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h3 className="text-lg font-bold text-white">
-                Riwayat Pergerakan Stok
-              </h3>
-              <span className="rounded-full bg-blue-500/15 px-2.5 py-0.5 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/20">
-                {loading
-                  ? "..."
-                  : `${filteredStockMovements.length} / ${stockMovements.length} transaksi`}
-              </span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/25 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300">
+              <IconArrows className="h-3.5 w-3.5" />
+              Buku Besar Stok · {businessName || "SmartStock"}
             </div>
+            <h3 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
+              Pergerakan & Riwayat Stok
+            </h3>
             <p className="mt-1 text-sm text-slate-400">
-              Catatan transaksi stok masuk dan keluar untuk{" "}
-              <span className="font-medium text-slate-200">
-                {businessName || "usaha Anda"}
-              </span>
-              .
+              Catat stok masuk/keluar secara real-time dan audit seluruh riwayat transaksi toko Anda.
             </p>
           </div>
 
@@ -272,224 +202,495 @@ export default function StockHistoryPage({
               type="button"
               onClick={() => onExportStockCSV(filteredStockMovements)}
               disabled={filteredStockMovements.length === 0}
-              className="rounded-xl border border-slate-700 bg-[#10172A] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-blue-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-blue-400/40 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40"
             >
+              <IconDownload />
               Ekspor CSV
             </button>
             <button
               type="button"
               onClick={() => onExportStockExcel(filteredStockMovements)}
               disabled={filteredStockMovements.length === 0}
-              className="rounded-xl border border-slate-700 bg-[#10172A] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/40 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40"
             >
+              <IconDownload />
               Ekspor Excel
             </button>
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-700/80 bg-[#10172A] px-4 py-3">
-            <p className="text-xs text-slate-400">Transaksi Ditampilkan</p>
-            <p className="mt-1 text-xl font-bold text-white">
-              {loading ? "..." : filteredStockMovements.length.toLocaleString("id-ID")}
+        {/* 4 Filtered KPI Tiles */}
+        <div className="relative mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 backdrop-blur-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Transaksi Tampil
+            </p>
+            <p className="mt-1 text-xl font-bold text-white tabular-nums">
+              {loading
+                ? "..."
+                : filteredStockMovements.length.toLocaleString("id-ID")}
+              <span className="ml-1.5 text-xs font-normal text-slate-500">
+                / {stockMovements.length}
+              </span>
             </p>
           </div>
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3">
-            <p className="text-xs text-emerald-300/80">Total Unit Masuk</p>
-            <p className="mt-1 text-xl font-bold text-emerald-400">
+
+          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3 backdrop-blur-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">
+              Total Unit Masuk
+            </p>
+            <p className="mt-1 text-xl font-bold text-emerald-400 tabular-nums">
               {loading ? "..." : `+${totalMasukUnits.toLocaleString("id-ID")}`}
             </p>
           </div>
-          <div className="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3">
-            <p className="text-xs text-red-300/80">Total Unit Keluar</p>
-            <p className="mt-1 text-xl font-bold text-red-400">
+
+          <div className="rounded-2xl border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 backdrop-blur-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-300/80">
+              Total Unit Keluar
+            </p>
+            <p className="mt-1 text-xl font-bold text-rose-400 tabular-nums">
               {loading ? "..." : `-${totalKeluarUnits.toLocaleString("id-ID")}`}
             </p>
           </div>
+
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 backdrop-blur-sm">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Arus Netto
+            </p>
+            <p
+              className={`mt-1 text-xl font-bold tabular-nums ${
+                netUnits >= 0 ? "text-blue-300" : "text-rose-300"
+              }`}
+            >
+              {loading
+                ? "..."
+                : `${netUnits >= 0 ? "+" : ""}${netUnits.toLocaleString("id-ID")} unit`}
+            </p>
+          </div>
         </div>
+      </section>
 
-        <div className="mt-4 space-y-3 rounded-xl border border-slate-700 bg-[#10172A] p-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-slate-400">
-                Pencarian
-              </span>
-              <input
-                type="text"
-                value={stockSearch}
-                onChange={(e) => {
-                  onStockSearchChange(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Produk, kode, atau catatan..."
-                className={inputClass}
-              />
-            </label>
+      {/* Stock Movement Entry Studio */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-linear-to-b from-[#152038]/95 to-[#11192D]/95 p-5 shadow-xl shadow-black/20 sm:p-6">
+        <div
+          className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-linear-to-r ${
+            stockForm.jenis === "MASUK"
+              ? "from-emerald-400 via-teal-400 to-transparent"
+              : "from-rose-400 via-orange-400 to-transparent"
+          }`}
+        />
 
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-slate-400">
-                Jenis Transaksi
-              </span>
-              <select
-                value={stockTypeFilter}
-                onChange={(e) => {
-                  onStockTypeFilterChange(e.target.value);
-                  setPage(1);
-                }}
-                className={inputClass}
-              >
-                <option value="SEMUA">Semua Jenis</option>
-                <option value="MASUK">Stok Masuk</option>
-                <option value="KELUAR">Stok Keluar</option>
-              </select>
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-slate-400">
-                Dari Tanggal
-              </span>
-              <input
-                type="date"
-                value={stockDateFrom}
-                onChange={(e) => {
-                  onStockDateFromChange(e.target.value);
-                  setPage(1);
-                }}
-                className={inputClass}
-              />
-            </label>
-
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-slate-400">
-                Sampai Tanggal
-              </span>
-              <input
-                type="date"
-                value={stockDateTo}
-                onChange={(e) => {
-                  onStockDateToChange(e.target.value);
-                  setPage(1);
-                }}
-                className={inputClass}
-              />
-            </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-white">
+              Catat Pergerakan Stok Baru
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Pilih jenis transaksi, produk, dan jumlah unit.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-500">Periode cepat:</span>
-              <button
-                type="button"
-                onClick={() => applyDatePreset(0)}
-                className="rounded-lg border border-slate-700 bg-[#151E33] px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-blue-500 hover:text-white"
+          {/* Segmented MASUK / KELUAR Selector */}
+          <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#0B1120] p-1">
+            <button
+              type="button"
+              onClick={() => setField("jenis", "MASUK")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                stockForm.jenis === "MASUK"
+                  ? "bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <IconArrowUpCircle className="h-3.5 w-3.5" />
+              Stok Masuk (+)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setField("jenis", "KELUAR")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                stockForm.jenis === "KELUAR"
+                  ? "bg-rose-500 text-white shadow-md shadow-rose-500/20"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <IconArrowDownCircle className="h-3.5 w-3.5" />
+              Stok Keluar (-)
+            </button>
+          </div>
+        </div>
+
+        <form
+          onSubmit={onStockSubmit}
+          className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12"
+        >
+          <div className="md:col-span-5">
+            <FormField label="Pilih Produk" required>
+              <select
+                name="productId"
+                value={stockForm.productId}
+                onChange={onStockChange}
+                required
+                className={inputClass}
               >
-                Hari Ini
-              </button>
-              <button
-                type="button"
-                onClick={() => applyDatePreset(7)}
-                className="rounded-lg border border-slate-700 bg-[#151E33] px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-blue-500 hover:text-white"
-              >
-                7 Hari
-              </button>
-              <button
-                type="button"
-                onClick={() => applyDatePreset(30)}
-                className="rounded-lg border border-slate-700 bg-[#151E33] px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-blue-500 hover:text-white"
-              >
-                30 Hari
-              </button>
+                <option value="">Pilih produk</option>
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.kode} - {product.nama} (Stok: {product.stok}{" "}
+                    {product.satuan})
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+
+          <div className="md:col-span-3">
+            <FormField label="Jumlah Unit" required>
+              <input
+                name="jumlah"
+                type="number"
+                min="1"
+                step="1"
+                value={stockForm.jumlah}
+                onChange={onStockChange}
+                required
+                className={inputClass}
+              />
+              <div className="mt-2 flex gap-1.5">
+                {[1, 5, 10, 25].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setField("jumlah", String(preset))}
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold transition ${
+                      Number(stockForm.jumlah) === preset
+                        ? "border-blue-400/50 bg-blue-500/20 text-blue-200"
+                        : "border-white/[0.08] bg-[#0B1120] text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </FormField>
+          </div>
+
+          <div className="md:col-span-4">
+            <FormField label="Catatan Transaksi">
+              <input
+                name="catatan"
+                value={stockForm.catatan}
+                onChange={onStockChange}
+                maxLength={255}
+                placeholder="Contoh: Restock supplier / terjual"
+                className={inputClass}
+              />
+            </FormField>
+          </div>
+
+          {selectedProduct && projectedStock !== null && (
+            <div
+              className={`md:col-span-12 rounded-xl border px-4 py-3 text-sm ${
+                isInsufficientStock
+                  ? "border-rose-500/35 bg-rose-500/10 text-rose-200"
+                  : "border-white/[0.08] bg-[#0B1120]/80 text-slate-300"
+              }`}
+            >
+              {isInsufficientStock ? (
+                <p className="font-medium">
+                  Stok tidak mencukupi. Stok tersedia untuk{" "}
+                  <span className="font-bold text-white">
+                    {selectedProduct.nama}
+                  </span>{" "}
+                  saat ini hanya{" "}
+                  <span className="font-bold text-rose-300 tabular-nums">
+                    {currentStock} {selectedProduct.satuan}
+                  </span>
+                  .
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                  <p>
+                    Simulasi stok{" "}
+                    <span className="font-semibold text-white">
+                      {selectedProduct.nama}
+                    </span>
+                    :
+                  </p>
+                  <div className="flex items-center gap-2.5 text-sm">
+                    <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 font-semibold text-slate-200">
+                      {currentStock} {selectedProduct.satuan}
+                    </span>
+                    <span className="text-slate-500">→</span>
+                    <span
+                      className={`rounded-lg px-2.5 py-1 font-bold ${
+                        stockForm.jenis === "MASUK"
+                          ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30"
+                          : "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
+                      }`}
+                    >
+                      {projectedStock} {selectedProduct.satuan}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="md:col-span-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+            {!loading && products.length === 0 ? (
+              <p className="text-xs text-amber-300">
+                Belum ada produk di toko ini. Tambahkan produk terlebih dahulu di tab Produk.
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Perubahan stok otomatis tercatat permanen di buku riwayat.
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={
+                stockSaving || products.length === 0 || isInsufficientStock
+              }
+              className={`rounded-xl px-5 py-2.5 text-sm font-semibold shadow-lg transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                stockForm.jenis === "MASUK"
+                  ? "bg-linear-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-emerald-500/20 hover:from-emerald-400 hover:to-teal-400"
+                  : "bg-linear-to-r from-rose-500 to-orange-500 text-white shadow-rose-500/20 hover:from-rose-400 hover:to-orange-400"
+              }`}
+            >
+              {stockSaving
+                ? "Menyimpan..."
+                : stockForm.jenis === "MASUK"
+                ? "Simpan Stok Masuk"
+                : "Simpan Stok Keluar"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Stock History Ledger */}
+      <section className="rounded-2xl border border-white/[0.07] bg-linear-to-b from-[#152038]/95 to-[#11192D]/95 p-5 shadow-xl shadow-black/20 sm:p-6">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#0B1120] p-1">
+              {[
+                { id: "SEMUA", label: "Semua" },
+                { id: "MASUK", label: "Stok Masuk" },
+                { id: "KELUAR", label: "Stok Keluar" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    onStockTypeFilterChange(tab.id);
+                    setPage(1);
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    stockTypeFilter === tab.id
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
-            {hasActiveStockFilter && (
-              <button
-                type="button"
-                onClick={() => {
-                  onResetStockFilters();
-                  setPage(1);
-                }}
-                className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
-              >
-                Reset Filter
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-slate-500">Periode:</span>
+              {[
+                { label: "Hari Ini", days: 0 },
+                { label: "7 Hari", days: 7 },
+                { label: "30 Hari", days: 30 },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => applyDatePreset(preset.days)}
+                  className="rounded-lg border border-white/[0.08] bg-[#0B1120] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-blue-400/50 hover:text-white"
+                >
+                  {preset.label}
+                </button>
+              ))}
+
+              {hasActiveStockFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetStockFilters();
+                    setPage(1);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.05] px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.1]"
+                >
+                  <IconX className="h-3 w-3" />
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="relative md:col-span-6">
+              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Pencarian
+              </span>
+              <div className="relative">
+                <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-500">
+                  <IconSearch />
+                </span>
+                <input
+                  type="text"
+                  value={stockSearch}
+                  onChange={(e) => {
+                    onStockSearchChange(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Cari nama produk, kode SKU, atau catatan..."
+                  className={`${inputClass} pl-10 pr-9`}
+                />
+                {stockSearch && (
+                  <button
+                    type="button"
+                    aria-label="Hapus pencarian"
+                    onClick={() => {
+                      onStockSearchChange("");
+                      setPage(1);
+                    }}
+                    className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    <IconX />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="md:col-span-3">
+              <label className="block">
+                <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Dari Tanggal
+                </span>
+                <input
+                  type="date"
+                  value={stockDateFrom}
+                  onChange={(e) => {
+                    onStockDateFromChange(e.target.value);
+                    setPage(1);
+                  }}
+                  className={inputClass}
+                />
+              </label>
+            </div>
+
+            <div className="md:col-span-3">
+              <label className="block">
+                <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Sampai Tanggal
+                </span>
+                <input
+                  type="date"
+                  value={stockDateTo}
+                  onChange={(e) => {
+                    onStockDateToChange(e.target.value);
+                    setPage(1);
+                  }}
+                  className={inputClass}
+                />
+              </label>
+            </div>
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[650px] text-left text-sm">
+        <div className="mt-6 overflow-x-auto rounded-xl border border-white/[0.06]">
+          <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-700 bg-[#10172A] text-slate-400">
-                <th className="px-3 py-3 font-semibold">Tanggal</th>
-                <th className="px-3 py-3 font-semibold">Produk</th>
-                <th className="px-3 py-3 font-semibold">Jenis</th>
-                <th className="px-3 py-3 font-semibold">Jumlah</th>
-                <th className="px-3 py-3 font-semibold">Catatan</th>
+              <tr className="border-b border-white/[0.07] bg-[#0B1120]/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <th className="px-4 py-3.5">Waktu</th>
+                <th className="px-4 py-3.5">Produk & SKU</th>
+                <th className="px-4 py-3.5">Jenis</th>
+                <th className="px-4 py-3.5">Jumlah</th>
+                <th className="px-4 py-3.5">Catatan</th>
               </tr>
             </thead>
 
-            <tbody>
+            <tbody className="divide-y divide-white/[0.05]">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                  <td colSpan={5} className="py-10 text-center text-slate-400">
                     Memuat riwayat stok...
                   </td>
                 </tr>
               ) : filteredStockMovements.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                  <td colSpan={5} className="py-10 text-center text-slate-400">
                     {hasActiveStockFilter
                       ? "Tidak ada riwayat stok yang sesuai dengan filter."
                       : "Belum ada riwayat pergerakan stok."}
                   </td>
                 </tr>
               ) : (
-                paginatedMovements.map((movement) => (
-                  <tr
-                    key={movement.id}
-                    className="border-b border-slate-700/60 transition-colors hover:bg-slate-800/70 last:border-0"
-                  >
-                    <td className="px-3 py-4 text-slate-300">
-                      {new Date(movement.tanggal).toLocaleString("id-ID")}
-                    </td>
-                    <td className="px-3 py-4">
-                      <p className="font-semibold text-white">
-                        {movement.product?.nama ?? "-"}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        {movement.product?.kode ?? "-"}
-                      </p>
-                    </td>
-                    <td className="px-3 py-4">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          movement.jenis === "MASUK"
-                            ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/20"
-                            : "bg-red-500/15 text-red-400 ring-1 ring-red-500/20"
-                        }`}
-                      >
-                        {movement.jenis === "MASUK"
-                          ? "Stok Masuk"
-                          : "Stok Keluar"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-4 font-semibold">
-                      <span
-                        className={
-                          movement.jenis === "MASUK"
-                            ? "text-emerald-400"
-                            : "text-red-400"
-                        }
-                      >
-                        {movement.jenis === "MASUK" ? "+" : "-"}
-                        {movement.jumlah} {movement.product?.satuan ?? ""}
-                      </span>
-                    </td>
-                    <td className="px-3 py-4 text-slate-300">
-                      {movement.catatan || "-"}
-                    </td>
-                  </tr>
-                ))
+                paginatedMovements.map((movement) => {
+                  const isIn = movement.jenis === "MASUK";
+
+                  return (
+                    <tr
+                      key={movement.id}
+                      className="transition-colors hover:bg-white/[0.03]"
+                    >
+                      <td className="px-4 py-4 text-xs text-slate-300 tabular-nums">
+                        {new Date(movement.tanggal).toLocaleString("id-ID", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+                      <td className="px-4 py-4">
+                        <p className="font-semibold text-white">
+                          {movement.product?.nama ?? "-"}
+                        </p>
+                        <span className="mt-0.5 inline-block rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-slate-400">
+                          {movement.product?.kode ?? "-"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            isIn
+                              ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25"
+                              : "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/25"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isIn ? "bg-emerald-400" : "bg-rose-400"
+                            }`}
+                          />
+                          {isIn ? "Stok Masuk" : "Stok Keluar"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 font-bold tabular-nums">
+                        <span
+                          className={
+                            isIn ? "text-emerald-400" : "text-rose-400"
+                          }
+                        >
+                          {isIn ? "+" : "-"}
+                          {Number(movement.jumlah).toLocaleString("id-ID")}{" "}
+                          <span className="text-xs font-normal text-slate-400">
+                            {movement.product?.satuan ?? ""}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-slate-300">
+                        {movement.catatan || (
+                          <span className="text-slate-600">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -502,6 +703,6 @@ export default function StockHistoryPage({
           onPageChange={setPage}
         />
       </section>
-    </>
+    </div>
   );
 }

@@ -781,18 +781,34 @@ function App() {
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+              className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/12 px-4 py-3 text-sm text-rose-200 shadow-lg shadow-rose-950/20"
             >
-              {error}
+              <span>{error}</span>
+              <button
+                type="button"
+                aria-label="Tutup pesan error"
+                onClick={() => setError("")}
+                className="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
+              >
+                ✕
+              </button>
             </div>
           )}
 
           {success && (
             <div
               role="status"
-              className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700"
+              className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-3 text-sm text-emerald-200 shadow-lg shadow-emerald-950/20"
             >
-              {success}
+              <span>{success}</span>
+              <button
+                type="button"
+                aria-label="Tutup pesan sukses"
+                onClick={() => setSuccess("")}
+                className="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+              >
+                ✕
+              </button>
             </div>
           )}
 
