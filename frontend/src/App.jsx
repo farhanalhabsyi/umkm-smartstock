@@ -800,7 +800,42 @@ function App() {
             <DashboardPage
               products={products}
               categories={categories}
+              stockMovements={stockMovements}
               loading={loading}
+              onQuickAddProduct={() => {
+                setError("");
+                setSuccess("");
+                setEditingId(null);
+                setForm(initialForm);
+                setShowForm(true);
+                setActivePage("products");
+              }}
+              onQuickRecordStock={() => {
+                setError("");
+                setSuccess("");
+                setActivePage("stock");
+              }}
+              onQuickExportExcel={handleExportExcel}
+              onQuickRestock={(product) => {
+                setError("");
+                setSuccess("");
+                const suggestedQty = Math.max(
+                  1,
+                  Number(product.stokMinimum) - Number(product.stok) + 1
+                );
+                setStockForm({
+                  productId: String(product.id),
+                  jenis: "MASUK",
+                  jumlah: String(suggestedQty),
+                  catatan: "Restock stok menipis",
+                });
+                setActivePage("stock");
+              }}
+              onSelectCategory={(categoryId) => {
+                setSelectedCategoryId(categoryId);
+                setActivePage("products");
+              }}
+              onViewAllStockHistory={() => setActivePage("stock")}
             />
           )}
 
