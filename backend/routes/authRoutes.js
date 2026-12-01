@@ -11,6 +11,7 @@ const {
 } = require("../lib/otp");
 
 const { sendEmail } = require("../lib/mailer");
+const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -622,6 +623,574 @@ if (!email.trim() || !password) {
 
     return res.status(500).json({
       message: "Terjadi kesalahan saat login.",
+    });
+  }
+});
+
+// POST: Kirim ulang OTP verifikasi pendaftaran
+router.post("/resend-otp", registerLimiter, async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (typeof email !== "string" || !email.trim()) {
+      return res.status(400).json({
+        message: "Email wajib diisi.",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (
+      normalizedEmail.length > 191 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      return res.status(400).json({
+        message: "Format email tidak valid.",
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "Akun belum terdaftar. Silakan daftar terlebih dahulu.",
+      });
+    }
+
+    if (user.emailVerifiedAt) {
+      return res.status(409).json({
+        message: "Email sudah terverifikasi. Silakan langsung login.",
+      });
+    }
+
+    const latestOtp = await prisma.emailOtp.findFirst({
+      where: {
+        email: normalizedEmail,
+        purpose: "REGISTER",
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (
+      latestOtp &&
+      Date.now() - new Date(latestOtp.createdAt).getTime() <
+        OTP_RESEND_COOLDOWN_SECONDS * 1000
+    ) {
+      return res.status(429).json({
+        message: "Tunggu 60 detik sebelum meminta OTP baru.",
+      });
+    }
+
+    await prisma.emailOtp.updateMany({
+      where: {
+        email: normalizedEmail,
+        purpose: "REGISTER",
+        usedAt: null,
+      },
+      data: {
+        usedAt: new Date(),
+      },
+    });
+
+    const otp = generateOtp();
+    const codeHash = await hashOtp(otp);
+
+    await prisma.emailOtp.create({
+      data: {
+        email: normalizedEmail,
+        codeHash,
+        purpose: "REGISTER",
+        expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
+      },
+    });
+
+    try {
+      await sendEmail({
+        to: normalizedEmail,
+        subject: "Kode Verifikasi Baru SmartStock",
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto;">
+            <h2>Verifikasi Email SmartStock</h2>
+            <p>Halo ${escapeHtml(user.nama)},</p>
+            <p>Gunakan kode baru berikut untuk memverifikasi akun Anda:</p>
+            <h1 style="letter-spacing: 8px;">${otp}</h1>
+            <p>Kode berlaku selama ${OTP_EXPIRY_MINUTES} menit.</p>
+            <p>Jangan berikan kode ini kepada siapa pun.</p>
+          </div>
+        `,
+      });
+    } catch (emailError) {
+      await prisma.emailOtp.deleteMany({
+        where: {
+          email: normalizedEmail,
+          purpose: "REGISTER",
+          usedAt: null,
+        },
+      });
+      throw emailError;
+    }
+
+    return res.status(200).json({
+      message: "Kode OTP baru telah dikirim ke email Anda.",
+    });
+  } catch (error) {
+    console.error("Resend OTP error:", error);
+    return res.status(500).json({
+      message: "Terjadi kesalahan saat mengirim ulang kode OTP.",
+    });
+  }
+});
+
+// POST: Permintaan reset password via OTP email
+router.post("/forgot-password", registerLimiter, async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (typeof email !== "string" || !email.trim()) {
+      return res.status(400).json({
+        message: "Email wajib diisi.",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (
+      normalizedEmail.length > 191 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      return res.status(400).json({
+        message: "Format email tidak valid.",
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    // Respons generik agar tidak membocorkan status pendaftaran email
+    if (!user || !user.emailVerifiedAt) {
+      return res.status(200).json({
+        message:
+          "Jika email terdaftar dan terverifikasi, kode OTP reset password telah dikirim.",
+      });
+    }
+
+    const latestOtp = await prisma.emailOtp.findFirst({
+      where: {
+        email: normalizedEmail,
+        purpose: "PASSWORD_RESET",
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (
+      latestOtp &&
+      Date.now() - new Date(latestOtp.createdAt).getTime() <
+        OTP_RESEND_COOLDOWN_SECONDS * 1000
+    ) {
+      return res.status(429).json({
+        message: "Tunggu 60 detik sebelum meminta OTP reset password baru.",
+      });
+    }
+
+    await prisma.emailOtp.updateMany({
+      where: {
+        email: normalizedEmail,
+        purpose: "PASSWORD_RESET",
+        usedAt: null,
+      },
+      data: {
+        usedAt: new Date(),
+      },
+    });
+
+    const otp = generateOtp();
+    const codeHash = await hashOtp(otp);
+
+    await prisma.emailOtp.create({
+      data: {
+        email: normalizedEmail,
+        codeHash,
+        purpose: "PASSWORD_RESET",
+        expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
+      },
+    });
+
+    try {
+      await sendEmail({
+        to: normalizedEmail,
+        subject: "Kode Reset Password SmartStock",
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto;">
+            <h2>Reset Password SmartStock</h2>
+            <p>Halo ${escapeHtml(user.nama)},</p>
+            <p>Gunakan kode OTP berikut untuk mengatur ulang password akun Anda:</p>
+            <h1 style="letter-spacing: 8px;">${otp}</h1>
+            <p>Kode berlaku selama ${OTP_EXPIRY_MINUTES} menit.</p>
+            <p>Abaikan email ini jika Anda tidak meminta reset password.</p>
+          </div>
+        `,
+      });
+    } catch (emailError) {
+      await prisma.emailOtp.deleteMany({
+        where: {
+          email: normalizedEmail,
+          purpose: "PASSWORD_RESET",
+          usedAt: null,
+        },
+      });
+      throw emailError;
+    }
+
+    return res.status(200).json({
+      message:
+        "Jika email terdaftar dan terverifikasi, kode OTP reset password telah dikirim.",
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error);
+    return res.status(500).json({
+      message: "Terjadi kesalahan saat memproses permintaan reset password.",
+    });
+  }
+});
+
+// POST: Reset password menggunakan kode OTP
+router.post("/reset-password", verifyLimiter, async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+
+    if (
+      typeof email !== "string" ||
+      typeof otp !== "string" ||
+      typeof newPassword !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Format data reset password tidak valid.",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail || !otp.trim() || !newPassword) {
+      return res.status(400).json({
+        message: "Email, kode OTP, dan password baru wajib diisi.",
+      });
+    }
+
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({
+        message: "Kode OTP harus terdiri dari 6 digit.",
+      });
+    }
+
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      return res.status(400).json({
+        message: "Password baru harus terdiri dari 8 sampai 128 karakter.",
+      });
+    }
+
+    const otpRecord = await prisma.emailOtp.findFirst({
+      where: {
+        email: normalizedEmail,
+        purpose: "PASSWORD_RESET",
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    if (!otpRecord || otpRecord.usedAt) {
+      return res.status(400).json({
+        message: "Kode OTP tidak ditemukan atau sudah digunakan.",
+      });
+    }
+
+    if (otpRecord.attempts >= 5) {
+      return res.status(429).json({
+        message: "Batas percobaan OTP sudah habis. Silakan minta OTP baru.",
+      });
+    }
+
+    if (new Date() > otpRecord.expiresAt) {
+      return res.status(400).json({
+        message: "Kode OTP sudah kedaluwarsa. Silakan minta OTP baru.",
+      });
+    }
+
+    const isValid = await verifyOtp(otp, otpRecord.codeHash);
+
+    if (!isValid) {
+      const attemptResult = await prisma.emailOtp.updateMany({
+        where: {
+          id: otpRecord.id,
+          usedAt: null,
+          attempts: { lt: 5 },
+          expiresAt: { gt: new Date() },
+        },
+        data: {
+          attempts: { increment: 1 },
+        },
+      });
+
+      if (attemptResult.count === 0) {
+        return res.status(400).json({
+          message: "Kode OTP sudah tidak dapat digunakan.",
+        });
+      }
+
+      return res.status(400).json({
+        message:
+          "Kode OTP salah. Sisa percobaan: " + (5 - otpRecord.attempts - 1),
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    await prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { email: normalizedEmail },
+      });
+
+      if (!user || !user.emailVerifiedAt) {
+        throw new Error("ACCOUNT_INVALID");
+      }
+
+      const claimedOtp = await tx.emailOtp.updateMany({
+        where: {
+          id: otpRecord.id,
+          usedAt: null,
+          attempts: { lt: 5 },
+          expiresAt: { gt: new Date() },
+        },
+        data: {
+          usedAt: new Date(),
+        },
+      });
+
+      if (claimedOtp.count !== 1) {
+        throw new Error("OTP_NO_LONGER_VALID");
+      }
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash },
+      });
+    });
+
+    return res.status(200).json({
+      message: "Password berhasil diperbarui. Silakan login dengan password baru.",
+    });
+  } catch (error) {
+    if (error.message === "ACCOUNT_INVALID") {
+      return res.status(400).json({
+        message: "Akun tidak ditemukan atau belum diverifikasi.",
+      });
+    }
+
+    if (error.message === "OTP_NO_LONGER_VALID") {
+      return res.status(400).json({
+        message: "Kode OTP sudah tidak dapat digunakan.",
+      });
+    }
+
+    console.error("Reset password error:", error);
+    return res.status(500).json({
+      message: "Terjadi kesalahan saat mereset password.",
+    });
+  }
+});
+
+// GET: Ambil profil user dan bisnis yang sedang login
+router.get("/profile", authMiddleware, async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: {
+        id: true,
+        nama: true,
+        email: true,
+        business: {
+          select: {
+            id: true,
+            nama: true,
+            deskripsi: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.business) {
+      return res.status(404).json({
+        message: "Data profil tidak ditemukan.",
+      });
+    }
+
+    return res.json({
+      user: {
+        id: user.id,
+        nama: user.nama,
+        email: user.email,
+      },
+      business: user.business,
+    });
+  } catch (error) {
+    console.error("Get profile error:", error);
+    return res.status(500).json({
+      message: "Gagal mengambil data profil.",
+    });
+  }
+});
+
+// PUT: Perbarui profil user dan bisnis yang sedang login
+router.put("/profile", authMiddleware, async (req, res) => {
+  try {
+    const { nama, namaUsaha, deskripsiUsaha } = req.body;
+
+    if (typeof nama !== "string" || typeof namaUsaha !== "string") {
+      return res.status(400).json({
+        message: "Nama pengguna dan nama usaha harus berupa teks.",
+      });
+    }
+
+    if (
+      deskripsiUsaha !== undefined &&
+      deskripsiUsaha !== null &&
+      typeof deskripsiUsaha !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Deskripsi usaha harus berupa teks.",
+      });
+    }
+
+    const namaBersih = nama.trim();
+    const namaUsahaBersih = namaUsaha.trim();
+    const deskripsiBersih = deskripsiUsaha?.trim() || null;
+
+    if (!namaBersih || !namaUsahaBersih) {
+      return res.status(400).json({
+        message: "Nama pengguna dan nama usaha wajib diisi.",
+      });
+    }
+
+    if (namaBersih.length > 100 || namaUsahaBersih.length > 150) {
+      return res.status(400).json({
+        message: "Nama pengguna atau nama usaha terlalu panjang.",
+      });
+    }
+
+    if (deskripsiBersih && deskripsiBersih.length > 255) {
+      return res.status(400).json({
+        message: "Deskripsi usaha maksimal 255 karakter.",
+      });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: req.user.userId },
+        data: { nama: namaBersih },
+        select: {
+          id: true,
+          nama: true,
+          email: true,
+        },
+      });
+
+      const business = await tx.business.update({
+        where: { id: req.user.businessId },
+        data: {
+          nama: namaUsahaBersih,
+          deskripsi: deskripsiBersih,
+        },
+        select: {
+          id: true,
+          nama: true,
+          deskripsi: true,
+        },
+      });
+
+      return { user, business };
+    });
+
+    return res.json({
+      message: "Profil akun dan usaha berhasil diperbarui.",
+      user: updated.user,
+      business: updated.business,
+    });
+  } catch (error) {
+    console.error("Update profile error:", error);
+    return res.status(500).json({
+      message: "Gagal memperbarui profil.",
+    });
+  }
+});
+
+// PUT: Ubah password untuk pengguna yang sedang login
+router.put("/change-password", authMiddleware, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (
+      typeof currentPassword !== "string" ||
+      typeof newPassword !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Format password tidak valid.",
+      });
+    }
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        message: "Password saat ini dan password baru wajib diisi.",
+      });
+    }
+
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      return res.status(400).json({
+        message: "Password baru harus terdiri dari 8 sampai 128 karakter.",
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.userId },
+      select: {
+        id: true,
+        passwordHash: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        message: "Akun tidak ditemukan.",
+      });
+    }
+
+    const isCurrentValid = await bcrypt.compare(
+      currentPassword,
+      user.passwordHash
+    );
+
+    if (!isCurrentValid) {
+      return res.status(400).json({
+        message: "Password saat ini salah.",
+      });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: newHash },
+    });
+
+    return res.json({
+      message: "Password berhasil diubah.",
+    });
+  } catch (error) {
+    console.error("Change password error:", error);
+    return res.status(500).json({
+      message: "Gagal mengubah password.",
     });
   }
 });

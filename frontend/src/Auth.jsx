@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const API_URL =
   import.meta.env.VITE_API_URL || "http://localhost:3000/api";
@@ -20,9 +20,23 @@ export default function Auth({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   function changeMode(nextMode) {
     setMode(nextMode);
@@ -119,6 +133,7 @@ try {
 
       setEmail(payload.email);
       setOtp("");
+      setResendCooldown(60);
       setMode("verify");
       setNotice(
         data.message || "Pendaftaran berhasil. Periksa email untuk kode OTP."
@@ -126,6 +141,127 @@ try {
       setRegisterForm(initialRegisterForm);
     } catch (err) {
       setError(err.message || "Pendaftaran gagal. Silakan coba kembali.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    if (!email.trim() || resendCooldown > 0 || resending) return;
+
+    setError("");
+    setNotice("");
+
+    try {
+      setResending(true);
+      const data = await postAuth("resend-otp", {
+        email: email.trim().toLowerCase(),
+      });
+      setResendCooldown(60);
+      setNotice(data.message || "Kode OTP baru telah dikirim ke email Anda.");
+    } catch (err) {
+      setError(err.message || "Gagal mengirim ulang kode OTP.");
+    } finally {
+      setResending(false);
+    }
+  }
+
+  async function handleForgotPassword(event) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      setError("Email wajib diisi.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const data = await postAuth("forgot-password", {
+        email: normalizedEmail,
+      });
+
+      setEmail(normalizedEmail);
+      setOtp("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setResendCooldown(60);
+      setMode("reset");
+      setNotice(
+        data.message ||
+          "Kode OTP reset password telah dikirim jika email terdaftar."
+      );
+    } catch (err) {
+      setError(err.message || "Gagal mengirim kode reset password.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResendResetOtp() {
+    if (!email.trim() || resendCooldown > 0 || resending) return;
+
+    setError("");
+    setNotice("");
+
+    try {
+      setResending(true);
+      const data = await postAuth("forgot-password", {
+        email: email.trim().toLowerCase(),
+      });
+      setResendCooldown(60);
+      setNotice(
+        data.message || "Kode OTP reset password baru telah dikirim ke email Anda."
+      );
+    } catch (err) {
+      setError(err.message || "Gagal mengirim ulang kode OTP reset password.");
+    } finally {
+      setResending(false);
+    }
+  }
+
+  async function handleResetPassword(event) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+
+    if (!email.trim() || !/^\d{6}$/.test(otp)) {
+      setError("Masukkan kode OTP 6 angka yang valid.");
+      return;
+    }
+
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      setError("Password baru harus terdiri dari 8 sampai 128 karakter.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError("Konfirmasi password baru tidak cocok.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const data = await postAuth("reset-password", {
+        email: email.trim().toLowerCase(),
+        otp,
+        newPassword,
+      });
+
+      setPassword("");
+      setOtp("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setMode("login");
+      setNotice(
+        data.message ||
+          "Password berhasil diperbarui. Silakan login dengan password baru."
+      );
+    } catch (err) {
+      setError(err.message || "Gagal mereset password.");
     } finally {
       setLoading(false);
     }
@@ -207,9 +343,18 @@ try {
                 </label>
 
                 <label className="block">
-                  <span className="mb-2 block text-sm font-medium text-slate-300">
-                    Password
-                  </span>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="block text-sm font-medium text-slate-300">
+                      Password
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => changeMode("forgot")}
+                      className="text-xs font-semibold text-blue-400 hover:text-blue-300"
+                    >
+                      Lupa password?
+                    </button>
+                  </div>
                   <input
                     type="password"
                     autoComplete="current-password"
@@ -450,16 +595,204 @@ try {
                 </button>
               </form>
 
-              <p className="mt-6 text-center text-sm text-slate-400">
-                Salah memasukkan email?{" "}
+              <div className="mt-5 flex flex-col items-center gap-3 text-center text-sm text-slate-400">
                 <button
                   type="button"
-                  onClick={() => changeMode("register")}
+                  onClick={handleResendOtp}
+                  disabled={resending || resendCooldown > 0}
+                  className="font-semibold text-blue-400 transition hover:text-blue-300 disabled:cursor-not-allowed disabled:text-slate-500"
+                >
+                  {resending
+                    ? "Mengirim ulang OTP..."
+                    : resendCooldown > 0
+                    ? `Kirim ulang OTP (${resendCooldown} dtk)`
+                    : "Kirim ulang kode OTP"}
+                </button>
+
+                <p>
+                  Salah memasukkan email?{" "}
+                  <button
+                    type="button"
+                    onClick={() => changeMode("register")}
+                    className="font-semibold text-blue-400 hover:text-blue-300"
+                  >
+                    Kembali ke pendaftaran
+                  </button>
+                </p>
+              </div>
+            </>
+          )}
+
+          {mode === "forgot" && (
+            <>
+              <div className="mb-6">
+                <h2 className="text-xl font-bold">Lupa Password</h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Masukkan email akun Anda untuk menerima kode OTP reset password.
+                </p>
+              </div>
+
+              <form onSubmit={handleForgotPassword} className="space-y-5">
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-slate-300">
+                    Email
+                  </span>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    maxLength={191}
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="nama@email.com"
+                    className={inputClass}
+                  />
+                </label>
+
+                {error && (
+                  <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+                    {error}
+                  </p>
+                )}
+
+                {notice && (
+                  <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+                    {notice}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? "Mengirim..." : "Kirim Kode OTP"}
+                </button>
+              </form>
+
+              <p className="mt-6 text-center text-sm text-slate-400">
+                Ingat password Anda?{" "}
+                <button
+                  type="button"
+                  onClick={() => changeMode("login")}
                   className="font-semibold text-blue-400 hover:text-blue-300"
                 >
-                  Kembali ke pendaftaran
+                  Kembali ke login
                 </button>
               </p>
+            </>
+          )}
+
+          {mode === "reset" && (
+            <>
+              <div className="mb-6">
+                <h2 className="text-xl font-bold">Atur Ulang Password</h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                  Masukkan kode OTP 6 digit yang dikirim ke:
+                </p>
+                <p className="mt-1 break-all font-medium text-blue-400">
+                  {email}
+                </p>
+              </div>
+
+              <form onSubmit={handleResetPassword} className="space-y-4">
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-slate-300">
+                    Kode OTP
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    required
+                    value={otp}
+                    onChange={(event) =>
+                      setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    placeholder="000000"
+                    className={`${inputClass} text-center text-2xl font-bold tracking-[0.5em]`}
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-slate-300">
+                    Password Baru
+                  </span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    required
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    placeholder="Minimal 8 karakter"
+                    className={inputClass}
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-2 block text-sm font-medium text-slate-300">
+                    Konfirmasi Password Baru
+                  </span>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={128}
+                    required
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    placeholder="Ulangi password baru"
+                    className={inputClass}
+                  />
+                </label>
+
+                {error && (
+                  <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+                    {error}
+                  </p>
+                )}
+
+                {notice && (
+                  <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+                    {notice}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading || otp.length !== 6}
+                  className="w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? "Menyimpan..." : "Simpan Password Baru"}
+                </button>
+              </form>
+
+              <div className="mt-5 flex flex-col items-center gap-3 text-center text-sm text-slate-400">
+                <button
+                  type="button"
+                  onClick={handleResendResetOtp}
+                  disabled={resending || resendCooldown > 0}
+                  className="font-semibold text-blue-400 transition hover:text-blue-300 disabled:cursor-not-allowed disabled:text-slate-500"
+                >
+                  {resending
+                    ? "Mengirim ulang OTP..."
+                    : resendCooldown > 0
+                    ? `Kirim ulang OTP (${resendCooldown} dtk)`
+                    : "Kirim ulang kode OTP"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => changeMode("login")}
+                  className="font-semibold text-slate-400 hover:text-white"
+                >
+                  Kembali ke login
+                </button>
+              </div>
             </>
           )}
         </div>

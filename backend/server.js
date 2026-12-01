@@ -10,6 +10,7 @@ const productRoutes = require("./routes/productRoutes");
 const stockRoutes = require("./routes/stockRoutes");
 
 const app = express();
+app.set("trust proxy", 1);
 
 const allowedOrigins = [
   "https://umkm-smartstock.vercel.app",

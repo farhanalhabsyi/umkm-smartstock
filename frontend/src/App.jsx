@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import ExcelJS from "exceljs";
 import Auth from "./Auth.jsx";
 
 const API_URL =
@@ -78,6 +77,25 @@ function App() {
   const [searchTerm, setSearchTerm] = useState(""); 
   const [stockFilter, setStockFilter] = useState("SEMUA");
   const [stockForm, setStockForm] = useState(initialStockForm);
+  const [stockSearch, setStockSearch] = useState("");
+  const [stockTypeFilter, setStockTypeFilter] = useState("SEMUA");
+  const [stockDateFrom, setStockDateFrom] = useState("");
+  const [stockDateTo, setStockDateTo] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState(null);
+  const [editingCategoryName, setEditingCategoryName] = useState("");
+  const [categoryUpdating, setCategoryUpdating] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    nama: "",
+    namaUsaha: "",
+    deskripsiUsaha: "",
+  });
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   const resetTenantState = useCallback(() => {
     fetchSeqRef.current += 1;
@@ -90,6 +108,18 @@ function App() {
     setSearchTerm("");
     setStockFilter("SEMUA");
     setStockForm(initialStockForm);
+    setStockSearch("");
+    setStockTypeFilter("SEMUA");
+    setStockDateFrom("");
+    setStockDateTo("");
+    setEditingCategoryId(null);
+    setEditingCategoryName("");
+    setProfileForm({ nama: "", namaUsaha: "", deskripsiUsaha: "" });
+    setPasswordForm({
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
     setActivePage("dashboard");
     setShowArchived(false);
     setShowForm(false);
@@ -189,6 +219,26 @@ function App() {
       setProducts(productData);
       setCategories(categoryData);
       setStockMovements(stockData);
+
+      // Sinkronkan profil usaha secara non-blocking
+      apiFetch(`${API_URL}/auth/profile`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((profileData) => {
+          if (requestId !== fetchSeqRef.current || !profileData) return;
+          setProfileForm({
+            nama: profileData.user?.nama ?? "",
+            namaUsaha: profileData.business?.nama ?? "",
+            deskripsiUsaha: profileData.business?.deskripsi ?? "",
+          });
+        })
+        .catch(() => {
+          if (requestId !== fetchSeqRef.current) return;
+          setProfileForm((prev) => ({
+            nama: prev.nama || auth?.user?.nama || "",
+            namaUsaha: prev.namaUsaha || auth?.business?.nama || "",
+            deskripsiUsaha: prev.deskripsiUsaha || auth?.business?.deskripsi || "",
+          }));
+        });
     } catch (err) {
       if (requestId !== fetchSeqRef.current) return;
 
@@ -204,7 +254,7 @@ function App() {
         setLoading(false);
       }
     }
-  }, [apiFetch]);
+  }, [apiFetch, auth?.business?.deskripsi, auth?.business?.nama, auth?.user?.nama]);
 
     async function handleCreateCategory(event) {
     event.preventDefault();
@@ -240,6 +290,187 @@ function App() {
       setError(err.message || "Gagal menambahkan kategori.");
     } finally {
       setCategorySaving(false);
+    }
+  }
+
+  async function handleUpdateCategory(event, categoryId) {
+    event.preventDefault();
+
+    const nama = editingCategoryName.trim();
+
+    if (!nama) {
+      setError("Nama kategori wajib diisi.");
+      return;
+    }
+
+    try {
+      setCategoryUpdating(true);
+      setError("");
+      setSuccess("");
+
+      const response = await apiFetch(`${API_URL}/categories/${categoryId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nama }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal memperbarui kategori.");
+      }
+
+      setEditingCategoryId(null);
+      setEditingCategoryName("");
+      setSuccess(result.message || "Kategori berhasil diperbarui.");
+      await fetchData();
+    } catch (err) {
+      setError(err.message || "Gagal memperbarui kategori.");
+    } finally {
+      setCategoryUpdating(false);
+    }
+  }
+
+  async function handleDeleteCategory(category) {
+    const confirmed = window.confirm(
+      `Yakin ingin menghapus kategori "${category.nama}"?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setError("");
+      setSuccess("");
+
+      const response = await apiFetch(`${API_URL}/categories/${category.id}`, {
+        method: "DELETE",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal menghapus kategori.");
+      }
+
+      if (Number(selectedCategoryId) === Number(category.id)) {
+        setSelectedCategoryId(null);
+      }
+
+      if (Number(editingCategoryId) === Number(category.id)) {
+        setEditingCategoryId(null);
+        setEditingCategoryName("");
+      }
+
+      setSuccess(result.message || "Kategori berhasil dihapus.");
+      await fetchData();
+    } catch (err) {
+      setError(err.message || "Gagal menghapus kategori.");
+    }
+  }
+
+  async function handleUpdateProfile(event) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    const payload = {
+      nama: profileForm.nama.trim(),
+      namaUsaha: profileForm.namaUsaha.trim(),
+      deskripsiUsaha: profileForm.deskripsiUsaha.trim(),
+    };
+
+    if (!payload.nama || !payload.namaUsaha) {
+      setError("Nama pengguna dan nama usaha wajib diisi.");
+      return;
+    }
+
+    try {
+      setProfileSaving(true);
+
+      const response = await apiFetch(`${API_URL}/auth/profile`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal memperbarui profil.");
+      }
+
+      const updatedSession = {
+        ...auth,
+        user: result.user,
+        business: result.business,
+      };
+
+      sessionStorage.setItem("smartstock_auth", JSON.stringify(updatedSession));
+      setAuth(updatedSession);
+      setProfileForm({
+        nama: result.user?.nama ?? "",
+        namaUsaha: result.business?.nama ?? "",
+        deskripsiUsaha: result.business?.deskripsi ?? "",
+      });
+      setSuccess(result.message || "Profil akun dan usaha berhasil diperbarui.");
+    } catch (err) {
+      setError(err.message || "Gagal memperbarui profil.");
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  async function handleChangePassword(event) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!passwordForm.currentPassword || !passwordForm.newPassword) {
+      setError("Password saat ini dan password baru wajib diisi.");
+      return;
+    }
+
+    if (
+      passwordForm.newPassword.length < 8 ||
+      passwordForm.newPassword.length > 128
+    ) {
+      setError("Password baru harus terdiri dari 8 sampai 128 karakter.");
+      return;
+    }
+
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setError("Konfirmasi password baru tidak cocok.");
+      return;
+    }
+
+    try {
+      setPasswordSaving(true);
+
+      const response = await apiFetch(`${API_URL}/auth/change-password`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal mengubah password.");
+      }
+
+      setPasswordForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      setSuccess(result.message || "Password berhasil diubah.");
+    } catch (err) {
+      setError(err.message || "Gagal mengubah password.");
+    } finally {
+      setPasswordSaving(false);
     }
   }
 
@@ -536,6 +767,7 @@ const handleExportExcel = async () => {
     const businessName = auth?.business?.nama?.trim() || "SmartStock";
     const safeFooterBusinessName = businessName.replace(/&/g, "&&");
 
+    const { default: ExcelJS } = await import("exceljs");
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "SmartStock";
     workbook.created = new Date();
@@ -992,6 +1224,278 @@ const lowStockProducts = products.filter(
   (product) => product.stok <= product.stokMinimum
 );
 
+const filteredStockMovements = stockMovements.filter((movement) => {
+  const keyword = stockSearch.trim().toLowerCase();
+
+  const matchesSearch =
+    !keyword ||
+    (movement.product?.nama ?? "").toLowerCase().includes(keyword) ||
+    (movement.product?.kode ?? "").toLowerCase().includes(keyword) ||
+    (movement.catatan ?? "").toLowerCase().includes(keyword);
+
+  const matchesType =
+    stockTypeFilter === "SEMUA" || movement.jenis === stockTypeFilter;
+
+  const movementDate = new Date(movement.tanggal);
+  let matchesFrom = true;
+  let matchesTo = true;
+
+  if (stockDateFrom) {
+    const start = new Date(`${stockDateFrom}T00:00:00`);
+    matchesFrom = movementDate >= start;
+  }
+
+  if (stockDateTo) {
+    const end = new Date(`${stockDateTo}T23:59:59.999`);
+    matchesTo = movementDate <= end;
+  }
+
+  return matchesSearch && matchesType && matchesFrom && matchesTo;
+});
+
+const hasActiveStockFilter =
+  Boolean(stockSearch.trim()) ||
+  stockTypeFilter !== "SEMUA" ||
+  Boolean(stockDateFrom) ||
+  Boolean(stockDateTo);
+
+const handleExportStockCSV = () => {
+  try {
+    setError("");
+    setSuccess("");
+
+    if (filteredStockMovements.length === 0) {
+      setError("Belum ada riwayat pergerakan stok untuk diekspor.");
+      return;
+    }
+
+    const headers = [
+      "Tanggal",
+      "Kode Produk",
+      "Nama Produk",
+      "Jenis",
+      "Jumlah",
+      "Satuan",
+      "Catatan",
+    ];
+
+    const rows = filteredStockMovements.map((movement) => [
+      new Date(movement.tanggal).toLocaleString("id-ID"),
+      movement.product?.kode ?? "-",
+      movement.product?.nama ?? "-",
+      movement.jenis === "MASUK" ? "Stok Masuk" : "Stok Keluar",
+      movement.jumlah,
+      movement.product?.satuan ?? "-",
+      movement.catatan || "-",
+    ]);
+
+    const escapeCSV = (value) =>
+      `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+    const csvContent = [
+      headers.map(escapeCSV).join(";"),
+      ...rows.map((row) => row.map(escapeCSV).join(";")),
+    ].join("\r\n");
+
+    const blob = new Blob(["\uFEFF" + csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `riwayat-stok-${new Date().toISOString().slice(0, 10)}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setSuccess(
+      `Berhasil mengekspor ${filteredStockMovements.length} riwayat stok ke CSV.`
+    );
+  } catch (err) {
+    console.error("Gagal mengekspor CSV riwayat stok:", err);
+    setError(err.message || "Gagal mengekspor riwayat stok ke CSV.");
+  }
+};
+
+const handleExportStockExcel = async () => {
+  try {
+    setError("");
+    setSuccess("");
+
+    if (filteredStockMovements.length === 0) {
+      setError("Belum ada riwayat pergerakan stok untuk diekspor.");
+      return;
+    }
+
+    const businessName = auth?.business?.nama?.trim() || "SmartStock";
+    const safeFooterBusinessName = businessName.replace(/&/g, "&&");
+
+    const { default: ExcelJS } = await import("exceljs");
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "SmartStock";
+    workbook.created = new Date();
+
+    const worksheet = workbook.addWorksheet("Riwayat Stok");
+
+    worksheet.mergeCells("A1:G1");
+    const title = worksheet.getCell("A1");
+    title.value = `RIWAYAT PERGERAKAN STOK ${businessName}`;
+    title.font = {
+      name: "Arial",
+      size: 15,
+      bold: true,
+      color: { argb: "FFFFFFFF" },
+    };
+    title.alignment = { horizontal: "center", vertical: "middle" };
+    title.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF123B2A" },
+    };
+    worksheet.getRow(1).height = 30;
+
+    worksheet.mergeCells("A2:G2");
+    worksheet.getCell("A2").value =
+      `Laporan Pergerakan Stok ${businessName} | ${new Date().toLocaleDateString("id-ID")}`;
+    worksheet.getCell("A2").alignment = { horizontal: "center" };
+    worksheet.getCell("A2").font = { italic: true, color: { argb: "FF555555" } };
+
+    worksheet.addRow([]);
+
+    const headerRow = worksheet.addRow([
+      "Tanggal",
+      "Kode Produk",
+      "Nama Produk",
+      "Jenis",
+      "Jumlah",
+      "Satuan",
+      "Catatan",
+    ]);
+
+    headerRow.height = 26;
+    headerRow.eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF1B543B" },
+      };
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFB7C9D6" } },
+        bottom: { style: "thin", color: { argb: "FFB7C9D6" } },
+        left: { style: "thin", color: { argb: "FFB7C9D6" } },
+        right: { style: "thin", color: { argb: "FFB7C9D6" } },
+      };
+    });
+
+    let totalMasuk = 0;
+    let totalKeluar = 0;
+
+    filteredStockMovements.forEach((movement, index) => {
+      const qty = Number(movement.jumlah) || 0;
+      if (movement.jenis === "MASUK") totalMasuk += qty;
+      else totalKeluar += qty;
+
+      const row = worksheet.addRow([
+        new Date(movement.tanggal).toLocaleString("id-ID"),
+        movement.product?.kode ?? "-",
+        movement.product?.nama ?? "-",
+        movement.jenis === "MASUK" ? "Stok Masuk" : "Stok Keluar",
+        qty,
+        movement.product?.satuan ?? "-",
+        movement.catatan || "-",
+      ]);
+
+      row.eachCell((cell) => {
+        cell.border = {
+          top: { style: "thin", color: { argb: "FFD0D7DE" } },
+          bottom: { style: "thin", color: { argb: "FFD0D7DE" } },
+          left: { style: "thin", color: { argb: "FFD0D7DE" } },
+          right: { style: "thin", color: { argb: "FFD0D7DE" } },
+        };
+        if (index % 2 === 0) {
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: "FFEAF2F8" },
+          };
+        }
+        cell.alignment = { vertical: "middle" };
+      });
+
+      row.getCell(4).alignment = { horizontal: "center" };
+      row.getCell(5).alignment = { horizontal: "center" };
+      row.getCell(6).alignment = { horizontal: "center" };
+    });
+
+    worksheet.addRow([]);
+    const summaryTitle = worksheet.addRow(["RINGKASAN PERGERAKAN STOK"]);
+    worksheet.mergeCells(`A${summaryTitle.number}:C${summaryTitle.number}`);
+    summaryTitle.height = 22;
+    const summaryCell = worksheet.getCell(`A${summaryTitle.number}`);
+    summaryCell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 10 };
+    summaryCell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF123B2A" },
+    };
+    summaryCell.alignment = { horizontal: "center", vertical: "middle" };
+
+    [
+      ["Total Transaksi", filteredStockMovements.length],
+      ["Total Unit Masuk", totalMasuk],
+      ["Total Unit Keluar", totalKeluar],
+    ].forEach(([label, value]) => {
+      const row = worksheet.addRow([label, "", value]);
+      worksheet.mergeCells(`A${row.number}:B${row.number}`);
+      row.getCell(1).font = { bold: true, size: 10 };
+      row.getCell(3).font = { bold: true, size: 10, color: { argb: "FF24547A" } };
+      row.getCell(3).alignment = { horizontal: "right" };
+      row.getCell(3).numFmt = "#,##0";
+    });
+
+    worksheet.columns = [
+      { width: 22 },
+      { width: 16 },
+      { width: 28 },
+      { width: 16 },
+      { width: 12 },
+      { width: 14 },
+      { width: 32 },
+    ];
+
+    worksheet.views = [{ state: "frozen", ySplit: 4 }];
+    worksheet.headerFooter.oddFooter =
+      `&L${safeFooterBusinessName} - Riwayat Stok&RHalaman &P dari &N`;
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `riwayat-stok-${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    setSuccess(
+      `Berhasil mengekspor ${filteredStockMovements.length} riwayat stok ke Excel.`
+    );
+  } catch (err) {
+    console.error("Gagal mengekspor Excel riwayat stok:", err);
+    setError(err.message || "Gagal mengekspor riwayat stok ke Excel.");
+  }
+};
+
 
 // Statistik tambahan Dashboard
 const totalStock = products.reduce(
@@ -1102,6 +1606,19 @@ const maxStock = Math.max(
   <span>Riwayat Stok</span>
 </button>
 
+<button
+  type="button"
+  onClick={() => setActivePage("settings")}
+  className={`mt-1 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition ${
+    activePage === "settings"
+      ? "border border-blue-400/10 bg-linear-to-r from-blue-500/20 to-violet-500/10 font-semibold text-blue-300"
+      : "text-slate-400 hover:bg-slate-800 hover:text-white"
+  }`}
+>
+  <span>⚙️</span>
+  <span>Pengaturan</span>
+</button>
+
   <div className="mt-auto rounded-xl border border-slate-800 bg-[#151E33] p-4">
     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
       Usaha Aktif
@@ -1126,7 +1643,9 @@ const maxStock = Math.max(
         ? "Produk"
         : activePage === "categories"
         ? "Kategori"
-        : "Riwayat Stok"}
+        : activePage === "stock"
+        ? "Riwayat Stok"
+        : "Pengaturan"}
     </p>
 
     <h2 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -1136,7 +1655,9 @@ const maxStock = Math.max(
     ? "Produk"
     : activePage === "categories"
     ? "Kategori"
-    : "Riwayat Pergerakan Stok"}
+    : activePage === "stock"
+    ? "Riwayat Pergerakan Stok"
+    : "Pengaturan Akun & Usaha"}
 </h2>
 
     <p className="mt-1 text-sm text-slate-400">
@@ -1169,7 +1690,7 @@ const maxStock = Math.max(
 
         <nav
           aria-label="Navigasi utama mobile"
-          className="grid grid-cols-2 gap-2 border-b border-slate-800 bg-[#10172A] px-4 py-3 sm:grid-cols-4 md:hidden"
+          className="grid grid-cols-2 gap-2 border-b border-slate-800 bg-[#10172A] px-4 py-3 sm:grid-cols-5 md:hidden"
         >
           <button
             type="button"
@@ -1217,6 +1738,18 @@ const maxStock = Math.max(
             }`}
           >
             🔄 Riwayat Stok
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActivePage("settings")}
+            className={`col-span-2 rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition sm:col-span-1 ${
+              activePage === "settings"
+                ? "border border-blue-400/20 bg-linear-to-r from-blue-500/20 to-violet-500/10 text-blue-300"
+                : "text-slate-400 hover:bg-slate-800 hover:text-white"
+            }`}
+          >
+            ⚙️ Pengaturan
           </button>
         </nav>
 
@@ -1912,9 +2445,82 @@ const maxStock = Math.max(
                 </p>
               </div>
 
-              <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/20">
-                {loading ? "..." : `${stockMovements.length} transaksi`}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/20">
+                  {loading
+                    ? "..."
+                    : `${filteredStockMovements.length} / ${stockMovements.length} transaksi`}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleExportStockCSV}
+                  disabled={filteredStockMovements.length === 0}
+                  className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Ekspor CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportStockExcel}
+                  disabled={filteredStockMovements.length === 0}
+                  className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Ekspor Excel
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-700 bg-[#10172A] p-4 sm:grid-cols-2 lg:grid-cols-4">
+              <input
+                type="text"
+                value={stockSearch}
+                onChange={(e) => setStockSearch(e.target.value)}
+                placeholder="Cari produk, kode, atau catatan..."
+                className={inputClass}
+              />
+
+              <select
+                value={stockTypeFilter}
+                onChange={(e) => setStockTypeFilter(e.target.value)}
+                className={inputClass}
+              >
+                <option value="SEMUA">Semua Jenis Transaksi</option>
+                <option value="MASUK">Stok Masuk</option>
+                <option value="KELUAR">Stok Keluar</option>
+              </select>
+
+              <input
+                type="date"
+                value={stockDateFrom}
+                onChange={(e) => setStockDateFrom(e.target.value)}
+                aria-label="Dari tanggal"
+                className={inputClass}
+              />
+
+              <input
+                type="date"
+                value={stockDateTo}
+                onChange={(e) => setStockDateTo(e.target.value)}
+                aria-label="Sampai tanggal"
+                className={inputClass}
+              />
+
+              {hasActiveStockFilter && (
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStockSearch("");
+                      setStockTypeFilter("SEMUA");
+                      setStockDateFrom("");
+                      setStockDateTo("");
+                    }}
+                    className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                  >
+                    Reset Filter Riwayat
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="mt-5 overflow-x-auto">
@@ -1936,14 +2542,16 @@ const maxStock = Math.max(
                         Memuat riwayat stok...
                       </td>
                     </tr>
-                  ) : stockMovements.length === 0 ? (
+                  ) : filteredStockMovements.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-slate-400">
-                        Belum ada riwayat pergerakan stok.
+                        {hasActiveStockFilter
+                          ? "Tidak ada riwayat stok yang sesuai dengan filter."
+                          : "Belum ada riwayat pergerakan stok."}
                       </td>
                     </tr>
                   ) : (
-                    stockMovements.map((movement) => (
+                    filteredStockMovements.map((movement) => (
                       <tr
                         key={movement.id}
                         className="border-b border-slate-700/60 transition-colors hover:bg-slate-800/70 last:border-0"
@@ -2100,32 +2708,262 @@ const maxStock = Math.max(
                       Number(product.category?.id) === Number(category.id)
                   ).length;
 
+                  const isEditingThis =
+                    Number(editingCategoryId) === Number(category.id);
+
                   return (
-                    <button
-  key={category.id}
-  type="button"
-  onClick={() => {
-    setSelectedCategoryId(category.id);
-    setActivePage("products");
-  }}
-  className="w-full rounded-2xl border border-slate-700 bg-[#10172A] p-5 text-left transition hover:border-blue-500 hover:bg-[#192642] hover:shadow-lg hover:shadow-blue-500/10"
->
-                      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/10 text-2xl">
-                        🗂️
-                      </div>
+                    <div
+                      key={category.id}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-700 bg-[#10172A] p-5 transition hover:border-blue-500/60"
+                    >
+                      {isEditingThis ? (
+                        <form
+                          onSubmit={(event) =>
+                            handleUpdateCategory(event, category.id)
+                          }
+                          className="space-y-3"
+                        >
+                          <input
+                            type="text"
+                            value={editingCategoryName}
+                            onChange={(event) =>
+                              setEditingCategoryName(event.target.value)
+                            }
+                            maxLength={100}
+                            required
+                            className={inputClass}
+                            disabled={categoryUpdating}
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="submit"
+                              disabled={
+                                categoryUpdating || !editingCategoryName.trim()
+                              }
+                              className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                              {categoryUpdating ? "Menyimpan..." : "Simpan"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCategoryId(null);
+                                setEditingCategoryName("");
+                              }}
+                              className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCategoryId(category.id);
+                              setActivePage("products");
+                            }}
+                            className="w-full text-left"
+                          >
+                            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/10 text-2xl">
+                              🗂️
+                            </div>
 
-                      <h4 className="font-bold text-white">
-                        {category.nama}
-                      </h4>
+                            <h4 className="font-bold text-white hover:text-blue-300">
+                              {category.nama}
+                            </h4>
 
-                      <p className="mt-2 text-sm text-slate-400">
-                        {totalProduk} produk terdaftar
-                      </p>
-                    </button>
+                            <p className="mt-2 text-sm text-slate-400">
+                              {totalProduk} produk terdaftar
+                            </p>
+                          </button>
+
+                          <div className="mt-4 flex gap-2 border-t border-slate-800 pt-3">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setError("");
+                                setSuccess("");
+                                setEditingCategoryId(category.id);
+                                setEditingCategoryName(category.nama);
+                              }}
+                              className="flex-1 rounded-lg border border-blue-500/30 bg-blue-500/15 px-3 py-1.5 text-xs font-medium text-blue-300 transition hover:bg-blue-500/25"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategory(category)}
+                              className="flex-1 rounded-lg border border-red-500/30 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-300 transition hover:bg-red-500/25"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   );
                 })}
               </div>
             </section>
+          )}
+
+          {activePage === "settings" && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
+                <div className="mb-5">
+                  <h3 className="text-lg font-bold text-white">
+                    Profil Akun & Usaha
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Perbarui informasi pemilik dan identitas toko Anda.
+                  </p>
+                </div>
+
+                <form onSubmit={handleUpdateProfile} className="space-y-4">
+                  <FormField label="Email Akun">
+                    <input
+                      type="email"
+                      value={auth?.user?.email || ""}
+                      disabled
+                      className={`${inputClass} cursor-not-allowed opacity-60`}
+                    />
+                  </FormField>
+
+                  <FormField label="Nama Pengguna" required>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      required
+                      value={profileForm.nama}
+                      onChange={(event) =>
+                        setProfileForm({
+                          ...profileForm,
+                          nama: event.target.value,
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Nama Usaha" required>
+                    <input
+                      type="text"
+                      maxLength={150}
+                      required
+                      value={profileForm.namaUsaha}
+                      onChange={(event) =>
+                        setProfileForm({
+                          ...profileForm,
+                          namaUsaha: event.target.value,
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Deskripsi Usaha (opsional)">
+                    <textarea
+                      rows={3}
+                      maxLength={255}
+                      value={profileForm.deskripsiUsaha}
+                      onChange={(event) =>
+                        setProfileForm({
+                          ...profileForm,
+                          deskripsiUsaha: event.target.value,
+                        })
+                      }
+                      placeholder="Ceritakan singkat usaha Anda"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <button
+                    type="submit"
+                    disabled={profileSaving}
+                    className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {profileSaving ? "Menyimpan..." : "Simpan Profil"}
+                  </button>
+                </form>
+              </section>
+
+              <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
+                <div className="mb-5">
+                  <h3 className="text-lg font-bold text-white">
+                    Ubah Password
+                  </h3>
+                  <p className="mt-1 text-sm text-slate-400">
+                    Ganti password akun Anda secara berkala untuk keamanan.
+                  </p>
+                </div>
+
+                <form onSubmit={handleChangePassword} className="space-y-4">
+                  <FormField label="Password Saat Ini" required>
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={passwordForm.currentPassword}
+                      onChange={(event) =>
+                        setPasswordForm({
+                          ...passwordForm,
+                          currentPassword: event.target.value,
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Password Baru" required>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      required
+                      value={passwordForm.newPassword}
+                      onChange={(event) =>
+                        setPasswordForm({
+                          ...passwordForm,
+                          newPassword: event.target.value,
+                        })
+                      }
+                      placeholder="Minimal 8 karakter"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <FormField label="Konfirmasi Password Baru" required>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      required
+                      value={passwordForm.confirmPassword}
+                      onChange={(event) =>
+                        setPasswordForm({
+                          ...passwordForm,
+                          confirmPassword: event.target.value,
+                        })
+                      }
+                      placeholder="Ulangi password baru"
+                      className={inputClass}
+                    />
+                  </FormField>
+
+                  <button
+                    type="submit"
+                    disabled={passwordSaving}
+                    className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {passwordSaving ? "Mengubah..." : "Ubah Password"}
+                  </button>
+                </form>
+              </section>
+            </div>
           )}
         </div>
       </main>
