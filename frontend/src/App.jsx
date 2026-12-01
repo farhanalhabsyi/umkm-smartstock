@@ -128,7 +128,6 @@ function App() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [stockMovements, setStockMovements] = useState([]);
-  const [stockLoading] = useState(false);
   const [stockSaving, setStockSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState(""); 
   const [stockFilter, setStockFilter] = useState("SEMUA");
@@ -153,25 +152,29 @@ function App() {
         ]);
 
       if (
-  !productResponse.ok ||
-  !categoryResponse.ok ||
-  !stockResponse.ok
-) {
-  throw new Error("Gagal mengambil data dari server.");
-}
+        !productResponse.ok ||
+        !categoryResponse.ok ||
+        !stockResponse.ok
+      ) {
+        throw new Error("Gagal mengambil data dari server.");
+      }
 
       const productData = await productResponse.json();
-const categoryData = await categoryResponse.json();
-const stockData = await stockResponse.json();
+      const categoryData = await categoryResponse.json();
+      const stockData = await stockResponse.json();
 
-setProducts(productData);
-setCategories(categoryData);
-setStockMovements(stockData);
-    } catch {
-  setError(
-    "Tidak dapat terhubung ke backend. Pastikan server berjalan di localhost:3000."
-  );
-} finally {
+      setProducts(productData);
+      setCategories(categoryData);
+      setStockMovements(stockData);
+    } catch (err) {
+      if (err instanceof TypeError) {
+        setError(
+          "Tidak dapat terhubung ke server. Periksa koneksi internet atau status backend."
+        );
+      } else {
+        setError(err?.message || "Gagal mengambil data dari server.");
+      }
+    } finally {
       setLoading(false);
     }
   }, [apiFetch]);
@@ -366,33 +369,21 @@ async function handleStockSubmit(event) {
 }
 
   function handleEdit(product) {
-  setEditingId(product.id);
-  setForm({
-    kode: product.kode ?? "",
-    nama: product.nama ?? "",
-    satuan: product.satuan ?? "pcs",
-    hargaBeli: String(product.hargaBeli ?? ""),
-    hargaJual: String(product.hargaJual ?? ""),
-    stok: String(product.stok ?? 0),
-    stokMinimum: String(product.stokMinimum ?? 5),
-    categoryId: String(product.categoryId ?? ""),
-  });
-  setError("");
-  setSuccess("");
-  setShowForm(true);
-  setEditingId(product.id);
-
-  setForm({
-    kode: product.kode,
-    nama: product.nama,
-    satuan: product.satuan,
-    hargaBeli: String(product.hargaBeli),
-    hargaJual: String(product.hargaJual),
-    stok: String(product.stok),
-    stokMinimum: String(product.stokMinimum),
-    categoryId: String(product.categoryId),
-  });
-}
+    setEditingId(product.id);
+    setForm({
+      kode: product.kode ?? "",
+      nama: product.nama ?? "",
+      satuan: product.satuan ?? "pcs",
+      hargaBeli: String(product.hargaBeli ?? ""),
+      hargaJual: String(product.hargaJual ?? ""),
+      stok: String(product.stok ?? 0),
+      stokMinimum: String(product.stokMinimum ?? 5),
+      categoryId: String(product.categoryId ?? ""),
+    });
+    setError("");
+    setSuccess("");
+    setShowForm(true);
+  }
 
 const handleExportCSV = async () => {
   try {
@@ -515,6 +506,9 @@ const handleExportExcel = async () => {
       return;
     }
 
+    const businessName = auth?.business?.nama?.trim() || "SmartStock";
+    const safeFooterBusinessName = businessName.replace(/&/g, "&&");
+
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "SmartStock";
     workbook.created = new Date();
@@ -524,7 +518,7 @@ const handleExportExcel = async () => {
     // Judul laporan
     worksheet.mergeCells("A1:I1");
     const title = worksheet.getCell("A1");
-    title.value = "DATA PRODUK Wr. Tati";
+    title.value = `DATA PRODUK ${businessName}`;
     title.font = {
       name: "Arial",
       size: 16,
@@ -544,7 +538,7 @@ const handleExportExcel = async () => {
 
     worksheet.mergeCells("A2:I2");
     worksheet.getCell("A2").value =
-      `Laporan Inventaris Wr. Tati | ${new Date().toLocaleDateString("id-ID")}`;
+      `Laporan Inventaris ${businessName} | ${new Date().toLocaleDateString("id-ID")}`;
     worksheet.getCell("A2").alignment = {
       horizontal: "center",
     };
@@ -812,7 +806,7 @@ const handleExportExcel = async () => {
     worksheet.pageSetup.printArea = `A1:I${worksheet.rowCount}`;
 
     worksheet.headerFooter.oddFooter =
-  "&Wr. Tati - Laporan Inventaris&RHalaman &P dari &N";
+      `&L${safeFooterBusinessName} - Laporan Inventaris&RHalaman &P dari &N`;
 
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], {
@@ -861,11 +855,9 @@ async function handleDelete(product) {
 
     const data = await response.json();
 
-console.log("RESPONS HAPUS:", response.status, data);
-
-if (!response.ok) {
-  throw new Error(data.message || "Gagal menghapus produk.");
-}
+    if (!response.ok) {
+      throw new Error(data.message || "Gagal menghapus produk.");
+    }
 
     setSuccess("Produk berhasil dihapus.");
     await fetchData();
@@ -1017,7 +1009,7 @@ const maxStock = Math.max(
 
   return (
     <div className="min-h-screen bg-[#0B1120] text-slate-100">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-800 bg-[#10172A] p-6 text-white md:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-800 bg-[#10172A] p-6 text-white md:flex">
   <div className="mb-12 flex items-center gap-3">
     <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-linear-to-br from-blue-500 to-violet-600 text-2xl shadow-lg shadow-blue-500/20">
       📦
@@ -1070,13 +1062,29 @@ const maxStock = Math.max(
   <span>Kategori</span>
 </button>
 
+  <div className="mt-auto rounded-xl border border-slate-800 bg-[#151E33] p-4">
+    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+      Usaha Aktif
+    </p>
+    <p className="mt-1 truncate text-sm font-bold text-white">
+      {auth?.business?.nama || "SmartStock"}
+    </p>
+    <p className="mt-1 truncate text-xs text-slate-400">
+      {auth?.user?.nama || auth?.user?.email || ""}
+    </p>
+  </div>
 </aside>
 
       <main className="min-h-screen md:ml-64">    
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 bg-[#151E33] px-5 py-6 shadow-lg sm:px-8">
-  <div>
+  <div className="min-w-0">
     <p className="text-sm text-slate-400">
-      Manajemen Toko / Overview
+      {auth?.business?.nama || "Manajemen Toko"} /{" "}
+      {activePage === "dashboard"
+        ? "Overview"
+        : activePage === "products"
+        ? "Produk"
+        : "Kategori"}
     </p>
 
     <h2 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
@@ -1088,28 +1096,75 @@ const maxStock = Math.max(
 </h2>
 
     <p className="mt-1 text-sm text-slate-400">
-      Selamat datang di SmartStock Inventory Management System
+      Selamat datang,{" "}
+      <span className="font-medium text-slate-200">
+        {auth?.user?.nama || "Pengguna"}
+      </span>
+      {auth?.business?.nama ? ` · ${auth.business.nama}` : ""}
     </p>
   </div>
 
-  <button
-    type="button"
-    onClick={handleLogout}
-    className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 font-semibold text-red-300 transition hover:bg-red-500/20"
-  >
-    Keluar
-  </button>
-  <button
-    onClick={fetchData}
-    disabled={loading}
-    className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 font-semibold text-slate-200 transition hover:border-blue-500 hover:bg-slate-700 disabled:opacity-50"
-  >
-    {loading ? "Memuat..." : "↻ Refresh"}
-  </button>
+  <div className="flex flex-wrap items-center gap-2">
+    <button
+      type="button"
+      onClick={fetchData}
+      disabled={loading}
+      className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 font-semibold text-slate-200 transition hover:border-blue-500 hover:bg-slate-700 disabled:opacity-50"
+    >
+      {loading ? "Memuat..." : "↻ Refresh"}
+    </button>
+    <button
+      type="button"
+      onClick={handleLogout}
+      className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 font-semibold text-red-300 transition hover:bg-red-500/20"
+    >
+      Keluar
+    </button>
+  </div>
 </header>
 
-        {(activePage === "dashboard" || activePage === "products") && (
-  <div className="space-y-6 p-5 sm:p-8">
+        <nav
+          aria-label="Navigasi utama mobile"
+          className="grid grid-cols-3 gap-2 border-b border-slate-800 bg-[#10172A] px-4 py-3 md:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => setActivePage("dashboard")}
+            className={`rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition ${
+              activePage === "dashboard"
+                ? "border border-blue-400/20 bg-linear-to-r from-blue-500/20 to-violet-500/10 text-blue-300"
+                : "text-slate-400 hover:bg-slate-800 hover:text-white"
+            }`}
+          >
+            ▦ Dashboard
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActivePage("products")}
+            className={`rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition ${
+              activePage === "products"
+                ? "border border-blue-400/20 bg-linear-to-r from-blue-500/20 to-violet-500/10 text-blue-300"
+                : "text-slate-400 hover:bg-slate-800 hover:text-white"
+            }`}
+          >
+            📦 Produk
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActivePage("categories")}
+            className={`rounded-xl px-3 py-2.5 text-center text-sm font-semibold transition ${
+              activePage === "categories"
+                ? "border border-blue-400/20 bg-linear-to-r from-blue-500/20 to-violet-500/10 text-blue-300"
+                : "text-slate-400 hover:bg-slate-800 hover:text-white"
+            }`}
+          >
+            🗂️ Kategori
+          </button>
+        </nav>
+
+        <div className="space-y-6 p-5 sm:p-8">
           {error && (
             <div
               role="alert"
@@ -1248,7 +1303,7 @@ const maxStock = Math.max(
   {loading ? (
     <p className="text-sm text-slate-400">Memuat grafik...</p>
   ) : stockChartData.length === 0 ? (
-    <p className="text-sm text-slate-400">Belum ada data produk untuk ditampilkan.\</p>
+    <p className="text-sm text-slate-400">Belum ada data produk untuk ditampilkan.</p>
   ) : (
     <div className="space-y-5">
       {stockChartData.map((product) => {
@@ -1449,7 +1504,9 @@ const maxStock = Math.max(
               onClick={() => {
                 setError("");
                 setSuccess("");
-                setShowForm(!showForm);
+                setEditingId(null);
+                setForm(initialForm);
+                setShowForm((previous) => !previous);
               }}
               className="rounded-xl bg-emerald-600 px-4 py-2.5 font-semibold text-white transition hover:bg-emerald-700"
             >
@@ -1655,6 +1712,7 @@ const maxStock = Math.max(
                     type="button"
                     onClick={() => {
                       setShowForm(false);
+                      setEditingId(null);
                       setForm(initialForm);
                       setError("");
                     }}
@@ -1695,7 +1753,7 @@ const maxStock = Math.max(
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-700px text-left text-sm">
+                  <table className="w-full min-w-[700px] text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-700 bg-[#10172A] text-slate-400">
                         <th className="px-3 py-3 font-semibold">Produk</th>
@@ -1782,7 +1840,7 @@ const maxStock = Math.max(
             </p>
 
             <div className="mt-5 overflow-x-auto">
-              <table className="w-full min-w-650px text-left text-sm">
+              <table className="w-full min-w-[650px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-700 bg-[#10172A] text-slate-400">
                     <th className="px-3 py-3 font-semibold">Tanggal</th>
@@ -1794,7 +1852,7 @@ const maxStock = Math.max(
                 </thead>
 
                 <tbody>
-                  {stockLoading ? (
+                  {loading ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-slate-400">
                         Memuat riwayat stok...
@@ -1912,11 +1970,7 @@ const maxStock = Math.max(
   </section>
 )}
 
-        </div>
-        )}
-
-        {activePage === "categories" && (
-          <div className="space-y-6 p-5 sm:p-8">
+          {activePage === "categories" && (
             <section className="rounded-2xl border border-slate-700/70 bg-[#151E33] p-5 shadow-lg shadow-black/10 sm:p-6">
               <div className="mb-5">
                 <h3 className="text-lg font-bold text-white">
@@ -1994,8 +2048,8 @@ const maxStock = Math.max(
                 })}
               </div>
             </section>
-          </div>
-        )}
+          )}
+        </div>
       </main>
     </div>
   );
@@ -2033,7 +2087,7 @@ function StatCard({ icon, label, value, description, color }) {
             {label}
           </p>
 
-          <p className="mt-3 wrap-break-words text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          <p className="mt-3 wrap-break-word text-3xl font-bold tracking-tight text-white sm:text-4xl">
             {value}
           </p>
 
