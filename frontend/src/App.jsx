@@ -855,7 +855,19 @@ function App() {
               selectedCategoryId={selectedCategoryId}
               onSearchChange={setSearchTerm}
               onStockFilterChange={setStockFilter}
+              onSelectCategoryFilter={setSelectedCategoryId}
               onClearCategoryFilter={() => setSelectedCategoryId(null)}
+              onQuickRestock={(product) => {
+                setError("");
+                setSuccess("");
+                setStockForm({
+                  productId: String(product.id),
+                  jenis: "MASUK",
+                  jumlah: "1",
+                  catatan: "",
+                });
+                setActivePage("stock");
+              }}
               onToggleArchived={async () => {
                 setError("");
                 setSuccess("");
