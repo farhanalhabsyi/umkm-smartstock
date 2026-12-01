@@ -118,6 +118,8 @@ function App() {
   const [archivedProducts, setArchivedProducts] = useState([]);
   const [showArchived, setShowArchived] = useState(false);
   const [categories, setCategories] = useState([]);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categorySaving, setCategorySaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -173,6 +175,43 @@ setStockMovements(stockData);
       setLoading(false);
     }
   }, [apiFetch]);
+
+    async function handleCreateCategory(event) {
+    event.preventDefault();
+
+    const nama = newCategoryName.trim();
+
+    if (!nama) {
+      setError("Nama kategori wajib diisi.");
+      return;
+    }
+
+    try {
+      setCategorySaving(true);
+      setError("");
+      setSuccess("");
+
+      const response = await apiFetch(`${API_URL}/categories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nama }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal menambahkan kategori.");
+      }
+
+      setNewCategoryName("");
+      setSuccess(result.message || "Kategori berhasil ditambahkan.");
+      await fetchData();
+    } catch (err) {
+      setError(err.message || "Gagal menambahkan kategori.");
+    } finally {
+      setCategorySaving(false);
+    }
+  }
 
   async function fetchArchivedProducts() {
   try {
@@ -1887,6 +1926,39 @@ const maxStock = Math.max(
                   Daftar kategori produk yang tersedia di SmartStock.
                 </p>
               </div>
+
+              <form
+  onSubmit={handleCreateCategory}
+  className="mb-6 rounded-xl border border-slate-700 bg-[#10172A] p-4"
+>
+  <label
+    htmlFor="new-category-name"
+    className="mb-2 block text-sm font-medium text-slate-300"
+  >
+    Tambah Kategori Baru
+  </label>
+
+  <div className="flex flex-col gap-3 sm:flex-row">
+    <input
+      id="new-category-name"
+      type="text"
+      value={newCategoryName}
+      onChange={(event) => setNewCategoryName(event.target.value)}
+      maxLength={100}
+      placeholder="Contoh: Makanan"
+      className={inputClass}
+      disabled={categorySaving}
+    />
+
+    <button
+      type="submit"
+      disabled={categorySaving || !newCategoryName.trim()}
+      className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {categorySaving ? "Menyimpan..." : "+ Simpan Kategori"}
+    </button>
+  </div>
+</form>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {categories.map((category) => {

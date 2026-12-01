@@ -450,6 +450,15 @@ if (isInitialOwnerEmail(normalizedEmail)) {
       ownerId: user.id,
     },
   });
+  // Buat kategori default khusus untuk bisnis yang baru didaftarkan
+  await tx.category.createMany({
+    data: [
+      { nama: "Makanan", businessId: business.id },
+      { nama: "Minuman", businessId: business.id },
+      { nama: "Kebutuhan Rumah Tangga", businessId: business.id },
+      { nama: "Perawatan Tubuh", businessId: business.id },
+    ],
+  });
 }
 
       // Tandai email sudah terverifikasi
