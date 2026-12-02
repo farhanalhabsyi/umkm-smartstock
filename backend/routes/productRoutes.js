@@ -5,8 +5,45 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+function formatProductCode(number) {
+  return `PRD-${String(number).padStart(3, "0")}`;
+}
+
+async function getNextProductNumber(client, businessId) {
+  const existingProducts = await client.product.findMany({
+    where: { businessId },
+    select: { kode: true },
+  });
+
+  let maxNum = 0;
+  for (const item of existingProducts) {
+    const match = /^PRD-(\d+)$/i.exec(String(item.kode || "").trim());
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isSafeInteger(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+  }
+
+  return maxNum + 1;
+}
+
 // Semua endpoint produk wajib menggunakan autentikasi
 router.use(authMiddleware);
+
+// GET: pratinjau kode produk otomatis berikutnya (PRD-001, dst.)
+router.get("/next-code", async (req, res) => {
+  try {
+    const nextNumber = await getNextProductNumber(prisma, req.user.businessId);
+    return res.json({ kode: formatProductCode(nextNumber) });
+  } catch (error) {
+    console.error("Get next product code error:", error);
+    return res.status(500).json({
+      message: "Gagal membuat kode produk otomatis.",
+    });
+  }
+});
 
 // GET: mengambil produk aktif milik bisnis yang login
 router.get("/", async (req, res) => {
@@ -44,8 +81,24 @@ router.post("/", async (req, res) => {
     } = req.body;
 
     if (
-      typeof kode !== "string" ||
-      !kode.trim() ||
+      kode !== undefined &&
+      kode !== null &&
+      typeof kode !== "string"
+    ) {
+      return res.status(400).json({
+        message: "Kode produk harus berupa teks.",
+      });
+    }
+
+    const manualCode = typeof kode === "string" ? kode.trim() : "";
+
+    if (manualCode.length > 50) {
+      return res.status(400).json({
+        message: "Kode produk maksimal 50 karakter.",
+      });
+    }
+
+    if (
       typeof nama !== "string" ||
       !nama.trim() ||
       hargaBeli == null ||
@@ -53,7 +106,7 @@ router.post("/", async (req, res) => {
       categoryId == null
     ) {
       return res.status(400).json({
-        message: "Kode, nama, harga beli, harga jual, dan kategori wajib diisi.",
+        message: "Nama, harga beli, harga jual, dan kategori wajib diisi.",
       });
     }
 
@@ -114,20 +167,41 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const product = await prisma.product.create({
-      data: {
-        kode: kode.trim(),
-        nama: nama.trim(),
-        satuan: satuan?.trim() || "pcs",
-        hargaBeli: hargaBeliNum,
-        hargaJual: hargaJualNum,
-        stok: stokNum,
-        stokMinimum: stokMinimumNum,
-        categoryId: category.id,
-        businessId: req.user.businessId,
-      },
-      include: { category: true },
-    });
+    const baseData = {
+      nama: nama.trim(),
+      satuan: satuan?.trim() || "pcs",
+      hargaBeli: hargaBeliNum,
+      hargaJual: hargaJualNum,
+      stok: stokNum,
+      stokMinimum: stokMinimumNum,
+      categoryId: category.id,
+      businessId: req.user.businessId,
+    };
+
+    let product;
+    if (manualCode) {
+      product = await prisma.product.create({
+        data: { ...baseData, kode: manualCode },
+        include: { category: true },
+      });
+    } else {
+      let nextNum = await getNextProductNumber(prisma, req.user.businessId);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          product = await prisma.product.create({
+            data: { ...baseData, kode: formatProductCode(nextNum) },
+            include: { category: true },
+          });
+          break;
+        } catch (createErr) {
+          if (createErr.code === "P2002" && attempt < 4) {
+            nextNum += 1;
+            continue;
+          }
+          throw createErr;
+        }
+      }
+    }
 
     return res.status(201).json({
       message: "Produk berhasil ditambahkan.",

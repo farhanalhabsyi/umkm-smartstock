@@ -120,6 +120,7 @@ export default function ProductsPage({
   onClearCategoryFilter,
   onToggleArchived,
   onToggleForm,
+  onAutoGenerateCode,
   onFormChange,
   onFormSubmit,
   onFormCancel,
@@ -491,17 +492,50 @@ export default function ProductsPage({
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label="Kode Produk" required>
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="product-code-input"
+                  className="text-sm font-medium text-slate-300"
+                >
+                  Kode Produk
+                  {editingId !== null ? (
+                    <span className="ml-1 text-red-500">*</span>
+                  ) : (
+                    <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25">
+                      Otomatis
+                    </span>
+                  )}
+                </label>
+
+                {editingId === null && onAutoGenerateCode && (
+                  <button
+                    type="button"
+                    onClick={onAutoGenerateCode}
+                    className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-blue-300 transition hover:border-blue-400/40 hover:bg-blue-500/15"
+                  >
+                    ↻ Auto
+                  </button>
+                )}
+              </div>
+
               <input
+                id="product-code-input"
                 name="kode"
                 value={form.kode}
                 onChange={onFormChange}
-                placeholder="Contoh: P001"
+                placeholder="Otomatis (mis. PRD-001)"
                 maxLength={50}
-                required
-                className={inputClass}
+                required={editingId !== null}
+                className={`${inputClass} font-mono`}
               />
-            </FormField>
+
+              {editingId === null && (
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Terisi otomatis (PRD-001, dst.) — boleh diubah manual atau dikosongkan.
+                </p>
+              )}
+            </div>
 
             <FormField label="Nama Produk" required>
               <input

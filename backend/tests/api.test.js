@@ -45,6 +45,7 @@ test("GET / returns API health message", async () => {
 test("Protected endpoints reject unauthenticated requests with 401", async () => {
   const endpoints = [
     "/api/products",
+    "/api/products/next-code",
     "/api/categories",
     "/api/stock",
     "/api/auth/profile",

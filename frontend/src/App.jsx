@@ -36,6 +36,20 @@ const initialStockForm = {
   catatan: "",
 };
 
+function computeLocalNextProductCode(productList) {
+  let maxNum = 0;
+  for (const item of productList) {
+    const match = /^PRD-(\d+)$/i.exec(String(item.kode || "").trim());
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isSafeInteger(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+  }
+  return `PRD-${String(maxNum + 1).padStart(3, "0")}`;
+}
+
 function loadSavedAuth() {
   for (const storage of [sessionStorage, localStorage]) {
     try {
@@ -571,6 +585,42 @@ function App() {
     setShowForm(true);
   }
 
+  async function fetchNextProductCode() {
+    try {
+      const response = await apiFetch(`${API_URL}/products/next-code`);
+      if (response.ok) {
+        const data = await response.json();
+        if (typeof data?.kode === "string" && data.kode.trim()) {
+          return data.kode.trim();
+        }
+      }
+    } catch {
+      // fallback ke perhitungan lokal
+    }
+    return computeLocalNextProductCode(products);
+  }
+
+  async function openNewProductForm() {
+    setError("");
+    setSuccess("");
+    setEditingId(null);
+    const optimisticCode = computeLocalNextProductCode(products);
+    setForm({ ...initialForm, kode: optimisticCode });
+    setShowForm(true);
+
+    const serverCode = await fetchNextProductCode();
+    setForm((prev) =>
+      prev.kode === optimisticCode || prev.kode === ""
+        ? { ...prev, kode: serverCode }
+        : prev
+    );
+  }
+
+  async function handleAutoGenerateCode() {
+    const nextCode = await fetchNextProductCode();
+    setForm((prev) => ({ ...prev, kode: nextCode }));
+  }
+
   async function handleSubmitProduct(event) {
     event.preventDefault();
     setError("");
@@ -843,12 +893,8 @@ function App() {
               stockMovements={stockMovements}
               loading={loading}
               onQuickAddProduct={() => {
-                setError("");
-                setSuccess("");
-                setEditingId(null);
-                setForm(initialForm);
-                setShowForm(true);
                 setActivePage("products");
+                openNewProductForm();
               }}
               onQuickRecordStock={() => {
                 setError("");
@@ -915,12 +961,17 @@ function App() {
                 setShowArchived((prev) => !prev);
               }}
               onToggleForm={() => {
-                setError("");
-                setSuccess("");
-                setEditingId(null);
-                setForm(initialForm);
-                setShowForm((prev) => !prev);
+                if (showForm) {
+                  setError("");
+                  setSuccess("");
+                  setEditingId(null);
+                  setForm(initialForm);
+                  setShowForm(false);
+                } else {
+                  openNewProductForm();
+                }
               }}
+              onAutoGenerateCode={handleAutoGenerateCode}
               onFormChange={(event) => {
                 const { name, value } = event.target;
                 setForm((prev) => ({ ...prev, [name]: value }));
