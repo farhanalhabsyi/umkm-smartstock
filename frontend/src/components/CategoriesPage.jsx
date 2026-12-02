@@ -220,7 +220,7 @@ export default function CategoriesPage({
 
           <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 backdrop-blur-sm">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Kategori Utama
+              Kategori Terbesar
             </p>
             <p className="mt-1 truncate text-base font-bold text-violet-300">
               {topCategory ? topCategory.nama : "-"}

@@ -5,6 +5,7 @@ import DashboardPage from "./components/DashboardPage.jsx";
 import ProductsPage from "./components/ProductsPage.jsx";
 import CategoriesPage from "./components/CategoriesPage.jsx";
 import StockHistoryPage from "./components/StockHistoryPage.jsx";
+import ReportsPage from "./components/ReportsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
 import {
   exportProductsCSV,
@@ -758,12 +759,17 @@ function App() {
     return <Auth onLogin={handleLogin} />;
   }
 
+  const lowStockCount = products.filter(
+    (product) => Number(product.stok) <= Number(product.stokMinimum)
+  ).length;
+
   return (
     <div className="min-h-screen bg-[#0B1120] text-slate-100">
       <Sidebar
         activePage={activePage}
         onSelectPage={setActivePage}
         auth={auth}
+        lowStockCount={lowStockCount}
       />
 
       <main className="min-h-screen md:ml-64">
@@ -775,7 +781,11 @@ function App() {
           onLogout={handleLogout}
         />
 
-        <MobileNav activePage={activePage} onSelectPage={setActivePage} />
+        <MobileNav
+          activePage={activePage}
+          onSelectPage={setActivePage}
+          lowStockCount={lowStockCount}
+        />
 
         <div className="space-y-6 p-5 sm:p-8">
           {error && (
@@ -978,6 +988,29 @@ function App() {
               }}
               onExportStockCSV={handleExportStockCSV}
               onExportStockExcel={handleExportStockExcel}
+            />
+          )}
+
+          {activePage === "reports" && (
+            <ReportsPage
+              businessName={auth?.business?.nama}
+              products={products}
+              categories={categories}
+              stockMovements={stockMovements}
+              loading={loading}
+              onExportProductsExcel={handleExportExcel}
+              onExportStockExcel={handleExportStockExcel}
+              onQuickRestock={(item) => {
+                setError("");
+                setSuccess("");
+                setStockForm({
+                  productId: String(item.id),
+                  jenis: "MASUK",
+                  jumlah: String(item.suggestedQty || 1),
+                  catatan: "Restock dari daftar belanja",
+                });
+                setActivePage("stock");
+              }}
             />
           )}
 

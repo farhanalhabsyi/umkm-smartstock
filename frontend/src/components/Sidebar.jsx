@@ -33,6 +33,15 @@ function NavIcon({ id, className = "h-4 w-4" }) {
           <path d="M21 13v2a4 4 0 0 1-4 4H3" />
         </svg>
       );
+    case "reports":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+        </svg>
+      );
     default:
       return (
         <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -67,6 +76,7 @@ const MENU_ITEMS = [
   { id: "products", label: "Produk" },
   { id: "categories", label: "Kategori" },
   { id: "stock", label: "Riwayat Stok" },
+  { id: "reports", label: "Laporan" },
   { id: "settings", label: "Pengaturan" },
 ];
 
@@ -75,10 +85,11 @@ const PAGE_META = {
   products: { breadcrumb: "Produk", title: "Produk" },
   categories: { breadcrumb: "Kategori", title: "Kategori" },
   stock: { breadcrumb: "Riwayat Stok", title: "Riwayat Pergerakan Stok" },
+  reports: { breadcrumb: "Laporan", title: "Laporan & Analitik" },
   settings: { breadcrumb: "Pengaturan", title: "Pengaturan Akun & Usaha" },
 };
 
-export function Sidebar({ activePage, onSelectPage, auth }) {
+export function Sidebar({ activePage, onSelectPage, auth, lowStockCount = 0 }) {
   const initials = (auth?.business?.nama || "SS")
     .trim()
     .split(/\s+/)
@@ -132,7 +143,15 @@ export function Sidebar({ activePage, onSelectPage, auth }) {
               >
                 <NavIcon id={item.id} />
               </span>
-              <span>{item.label}</span>
+              <span className="flex-1">{item.label}</span>
+              {item.id === "products" && lowStockCount > 0 && (
+                <span
+                  title={`${lowStockCount} produk stok menipis/habis`}
+                  className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 ring-1 ring-amber-400/30 tabular-nums"
+                >
+                  {lowStockCount}
+                </span>
+              )}
             </button>
           );
         })}
@@ -198,13 +217,13 @@ export function TopHeader({ activePage, auth, loading, onRefresh, onLogout }) {
   );
 }
 
-export function MobileNav({ activePage, onSelectPage }) {
+export function MobileNav({ activePage, onSelectPage, lowStockCount = 0 }) {
   return (
     <nav
       aria-label="Navigasi utama mobile"
-      className="grid grid-cols-2 gap-2 border-b border-white/[0.07] bg-[#0D1426] px-4 py-3 sm:grid-cols-5 md:hidden"
+      className="grid grid-cols-2 gap-2 border-b border-white/[0.07] bg-[#0D1426] px-4 py-3 sm:grid-cols-3 md:hidden"
     >
-      {MENU_ITEMS.map((item, idx) => {
+      {MENU_ITEMS.map((item) => {
         const active = activePage === item.id;
         return (
           <button
@@ -212,8 +231,6 @@ export function MobileNav({ activePage, onSelectPage }) {
             type="button"
             onClick={() => onSelectPage(item.id)}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-              idx === MENU_ITEMS.length - 1 ? "col-span-2 sm:col-span-1" : ""
-            } ${
               active
                 ? "border border-blue-400/25 bg-blue-500/15 text-blue-200"
                 : "border border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white"
@@ -221,6 +238,11 @@ export function MobileNav({ activePage, onSelectPage }) {
           >
             <NavIcon id={item.id} className="h-3.5 w-3.5" />
             <span>{item.label}</span>
+            {item.id === "products" && lowStockCount > 0 && (
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 tabular-nums">
+                {lowStockCount}
+              </span>
+            )}
           </button>
         );
       })}
