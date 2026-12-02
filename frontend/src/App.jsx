@@ -7,6 +7,7 @@ import CategoriesPage from "./components/CategoriesPage.jsx";
 import StockHistoryPage from "./components/StockHistoryPage.jsx";
 import ReportsPage from "./components/ReportsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
+import { ConfirmModal, FloatingToast } from "./components/ui.jsx";
 import {
   exportProductsCSV,
   exportProductsExcel,
@@ -112,6 +113,35 @@ function App() {
     confirmPassword: "",
   });
   const [passwordSaving, setPasswordSaving] = useState(false);
+  const [confirmState, setConfirmState] = useState({
+    open: false,
+    title: "",
+    message: "",
+    confirmLabel: "Ya, Lanjutkan",
+    tone: "danger",
+    onConfirm: null,
+  });
+
+  function openConfirm({ title, message, confirmLabel, tone = "danger", onConfirm }) {
+    setConfirmState({
+      open: true,
+      title,
+      message,
+      confirmLabel,
+      tone,
+      onConfirm,
+    });
+  }
+
+  function closeConfirm() {
+    setConfirmState((prev) => ({ ...prev, open: false, onConfirm: null }));
+  }
+
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => setSuccess(""), 4500);
+    return () => clearTimeout(timer);
+  }, [success]);
 
   const resetTenantState = useCallback(() => {
     fetchSeqRef.current += 1;
@@ -358,36 +388,42 @@ function App() {
     }
   }
 
-  async function handleDeleteCategory(category) {
-    if (!window.confirm(`Yakin ingin menghapus kategori "${category.nama}"?`)) {
-      return;
-    }
+  function handleDeleteCategory(category) {
+    openConfirm({
+      title: "Hapus Kategori",
+      message: `Yakin ingin menghapus kategori "${category.nama}"?`,
+      confirmLabel: "Ya, Hapus",
+      tone: "danger",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          setError("");
+          setSuccess("");
 
-    try {
-      setError("");
-      setSuccess("");
+          const response = await apiFetch(
+            `${API_URL}/categories/${category.id}`,
+            { method: "DELETE" }
+          );
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.message || "Gagal menghapus kategori.");
+          }
 
-      const response = await apiFetch(`${API_URL}/categories/${category.id}`, {
-        method: "DELETE",
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.message || "Gagal menghapus kategori.");
-      }
+          if (Number(selectedCategoryId) === Number(category.id)) {
+            setSelectedCategoryId(null);
+          }
+          if (Number(editingCategoryId) === Number(category.id)) {
+            setEditingCategoryId(null);
+            setEditingCategoryName("");
+          }
 
-      if (Number(selectedCategoryId) === Number(category.id)) {
-        setSelectedCategoryId(null);
-      }
-      if (Number(editingCategoryId) === Number(category.id)) {
-        setEditingCategoryId(null);
-        setEditingCategoryName("");
-      }
-
-      setSuccess(result.message || "Kategori berhasil dihapus.");
-      await fetchData();
-    } catch (err) {
-      setError(err.message || "Gagal menghapus kategori.");
-    }
+          setSuccess(result.message || "Kategori berhasil dihapus.");
+          await fetchData();
+        } catch (err) {
+          setError(err.message || "Gagal menghapus kategori.");
+        }
+      },
+    });
   }
 
   async function handleUpdateProfile(event) {
@@ -600,28 +636,33 @@ function App() {
     }
   }
 
-  async function handleDeleteProduct(product) {
-    if (!window.confirm(`Yakin ingin menghapus produk "${product.nama}"?`)) {
-      return;
-    }
+  function handleDeleteProduct(product) {
+    openConfirm({
+      title: "Arsipkan Produk",
+      message: `Produk "${product.nama}" akan dipindahkan ke arsip dan masih dapat dipulihkan kapan saja.`,
+      confirmLabel: "Arsipkan",
+      tone: "warning",
+      onConfirm: async () => {
+        closeConfirm();
+        setError("");
+        setSuccess("");
 
-    setError("");
-    setSuccess("");
+        try {
+          const response = await apiFetch(`${API_URL}/products/${product.id}`, {
+            method: "DELETE",
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.message || "Gagal mengarsipkan produk.");
+          }
 
-    try {
-      const response = await apiFetch(`${API_URL}/products/${product.id}`, {
-        method: "DELETE",
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || "Gagal menghapus produk.");
-      }
-
-      setSuccess("Produk berhasil diarsipkan.");
-      await fetchData();
-    } catch (err) {
-      setError(err.message || "Terjadi kesalahan saat menghapus produk.");
-    }
+          setSuccess("Produk berhasil diarsipkan.");
+          await fetchData();
+        } catch (err) {
+          setError(err.message || "Terjadi kesalahan saat mengarsipkan produk.");
+        }
+      },
+    });
   }
 
   async function handleRestoreProduct(id) {
@@ -643,29 +684,35 @@ function App() {
     }
   }
 
-  async function handlePermanentDeleteProduct(product) {
-    const confirmed = window.confirm(
-      `PERINGATAN!\n\nApakah kamu yakin ingin menghapus permanen produk ${product.kode} - ${product.nama}?\n\nSeluruh riwayat pergerakan stok produk ini juga akan dihapus dan tidak dapat dikembalikan.`
-    );
-    if (!confirmed) return;
-
-    try {
-      setError("");
-      setSuccess("");
-      const response = await apiFetch(
-        `${API_URL}/products/${product.id}/permanent`,
-        { method: "DELETE" }
-      );
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.message || "Gagal menghapus produk permanen.");
-      }
-      setSuccess(result.message);
-      await fetchData();
-      await fetchArchivedProducts();
-    } catch (err) {
-      setError(err.message || "Gagal menghapus produk permanen.");
-    }
+  function handlePermanentDeleteProduct(product) {
+    openConfirm({
+      title: "Hapus Produk Permanen",
+      message: `Apakah Anda yakin ingin menghapus permanen produk ${product.kode} - ${product.nama}?\n\nSeluruh riwayat pergerakan stok produk ini juga akan ikut terhapus dan tidak dapat dikembalikan.`,
+      confirmLabel: "Hapus Permanen",
+      tone: "danger",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          setError("");
+          setSuccess("");
+          const response = await apiFetch(
+            `${API_URL}/products/${product.id}/permanent`,
+            { method: "DELETE" }
+          );
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(
+              result.message || "Gagal menghapus produk permanen."
+            );
+          }
+          setSuccess(result.message);
+          await fetchData();
+          await fetchArchivedProducts();
+        } catch (err) {
+          setError(err.message || "Gagal menghapus produk permanen.");
+        }
+      },
+    });
   }
 
   async function fetchAllProductsForExport() {
@@ -788,40 +835,6 @@ function App() {
         />
 
         <div className="space-y-6 p-5 sm:p-8">
-          {error && (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/12 px-4 py-3 text-sm text-rose-200 shadow-lg shadow-rose-950/20"
-            >
-              <span>{error}</span>
-              <button
-                type="button"
-                aria-label="Tutup pesan error"
-                onClick={() => setError("")}
-                className="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          {success && (
-            <div
-              role="status"
-              className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-3 text-sm text-emerald-200 shadow-lg shadow-emerald-950/20"
-            >
-              <span>{success}</span>
-              <button
-                type="button"
-                aria-label="Tutup pesan sukses"
-                onClick={() => setSuccess("")}
-                className="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
           {activePage === "dashboard" && (
             <DashboardPage
               businessName={auth?.business?.nama}
@@ -1032,6 +1045,23 @@ function App() {
           )}
         </div>
       </main>
+
+      <FloatingToast
+        error={error}
+        success={success}
+        onCloseError={() => setError("")}
+        onCloseSuccess={() => setSuccess("")}
+      />
+
+      <ConfirmModal
+        open={confirmState.open}
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        tone={confirmState.tone}
+        onConfirm={confirmState.onConfirm}
+        onCancel={closeConfirm}
+      />
     </div>
   );
 }
