@@ -8,6 +8,7 @@ const authRoutes = require("./routes/authRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const productRoutes = require("./routes/productRoutes");
 const stockRoutes = require("./routes/stockRoutes");
+const { responseEnvelopeMiddleware } = require("./lib/response");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -32,6 +33,7 @@ app.use(
   })
 );
 app.use(express.json());
+app.use(responseEnvelopeMiddleware);
 
 app.use("/api/auth", authRoutes);
 

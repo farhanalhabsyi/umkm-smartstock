@@ -35,7 +35,7 @@ router.post("/", async (req, res) => {
     const { nama } = req.body;
 
     if (typeof nama !== "string" || !nama.trim()) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama kategori wajib diisi.",
       });
     }
@@ -43,7 +43,7 @@ router.post("/", async (req, res) => {
     const namaBersih = nama.trim();
 
     if (namaBersih.length > 100) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama kategori maksimal 100 karakter.",
       });
     }
@@ -80,7 +80,7 @@ router.put("/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "ID kategori tidak valid.",
       });
     }
@@ -88,7 +88,7 @@ router.put("/:id", async (req, res) => {
     const { nama } = req.body;
 
     if (typeof nama !== "string" || !nama.trim()) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama kategori wajib diisi.",
       });
     }
@@ -96,7 +96,7 @@ router.put("/:id", async (req, res) => {
     const namaBersih = nama.trim();
 
     if (namaBersih.length > 100) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama kategori maksimal 100 karakter.",
       });
     }
@@ -149,7 +149,7 @@ router.delete("/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "ID kategori tidak valid.",
       });
     }

@@ -100,7 +100,7 @@ router.post("/register", registerLimiter, async (req, res) => {
       typeof password !== "string" ||
       typeof namaUsaha !== "string"
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Format data pendaftaran tidak valid.",
       });
     }
@@ -110,7 +110,7 @@ router.post("/register", registerLimiter, async (req, res) => {
       deskripsiUsaha !== null &&
       typeof deskripsiUsaha !== "string"
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Deskripsi usaha harus berupa teks.",
       });
     }
@@ -122,26 +122,26 @@ router.post("/register", registerLimiter, async (req, res) => {
 
     // Validasi kolom wajib
     if (!namaBersih || !normalizedEmail || !password || !namaUsahaBersih) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama, email, password, dan nama usaha wajib diisi.",
       });
     }
 
     // Validasi panjang karakter
     if (namaBersih.length > 100 || namaUsahaBersih.length > 150) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama pengguna atau nama usaha terlalu panjang.",
       });
     }
 
     if (password.length < 8 || password.length > 128) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Password harus terdiri dari 8 sampai 128 karakter.",
       });
     }
 
     if (deskripsiBersih && deskripsiBersih.length > 255) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Deskripsi usaha maksimal 255 karakter.",
       });
     }
@@ -151,7 +151,7 @@ router.post("/register", registerLimiter, async (req, res) => {
       normalizedEmail.length > 191 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Format email tidak valid.",
       });
     }
@@ -287,13 +287,13 @@ router.post("/verify-email", verifyLimiter, async (req, res) => {
 
 // Pastikan email dan OTP berupa teks
 if (typeof email !== "string" || typeof otp !== "string") {
-  return res.status(400).json({
+  return res.status(422).json({
     message: "Format email atau kode OTP tidak valid.",
   });
 }
 
 if (!email.trim() || !otp.trim()) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Email dan kode OTP wajib diisi.",
       });
     }
@@ -301,7 +301,7 @@ if (!email.trim() || !otp.trim()) {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!/^\d{6}$/.test(otp)) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP harus terdiri dari 6 digit.",
       });
     }
@@ -318,7 +318,7 @@ if (!email.trim() || !otp.trim()) {
     });
 
     if (!otpRecord || otpRecord.usedAt) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP tidak ditemukan atau sudah digunakan.",
       });
     }
@@ -330,7 +330,7 @@ if (!email.trim() || !otp.trim()) {
     }
 
     if (new Date() > otpRecord.expiresAt) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP sudah kedaluwarsa. Silakan minta OTP baru.",
       });
     }
@@ -361,12 +361,12 @@ if (!email.trim() || !otp.trim()) {
       });
 
       if (attemptResult.count === 0) {
-        return res.status(400).json({
+        return res.status(422).json({
           message: "Kode OTP sudah tidak dapat digunakan.",
         });
       }
 
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP salah. Sisa percobaan: " +
           (5 - otpRecord.attempts - 1),
       });
@@ -487,19 +487,19 @@ if (isInitialOwnerEmail(normalizedEmail)) {
 
   } catch (error) {
     if (error.message === "ACCOUNT_INVALID") {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Akun tidak ditemukan atau sudah diverifikasi.",
       });
     }
 
     if (error.message === "BUSINESS_DATA_MISSING") {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Data usaha tidak ditemukan. Silakan daftar kembali.",
       });
     }
 
     if (error.message === "OTP_NO_LONGER_VALID") {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP sudah tidak dapat digunakan.",
       });
     }
@@ -532,13 +532,13 @@ router.post("/login", loginLimiter, async (req, res) => {
 
 // Pastikan email dan password berupa teks
 if (typeof email !== "string" || typeof password !== "string") {
-  return res.status(400).json({
+  return res.status(422).json({
     message: "Format email atau password tidak valid.",
   });
 }
 
 if (!email.trim() || !password) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Email dan password wajib diisi.",
       });
     }
@@ -633,7 +633,7 @@ router.post("/resend-otp", registerLimiter, async (req, res) => {
     const { email } = req.body;
 
     if (typeof email !== "string" || !email.trim()) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Email wajib diisi.",
       });
     }
@@ -644,7 +644,7 @@ router.post("/resend-otp", registerLimiter, async (req, res) => {
       normalizedEmail.length > 191 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Format email tidak valid.",
       });
     }
@@ -749,7 +749,7 @@ router.post("/forgot-password", registerLimiter, async (req, res) => {
     const { email } = req.body;
 
     if (typeof email !== "string" || !email.trim()) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Email wajib diisi.",
       });
     }
@@ -760,7 +760,7 @@ router.post("/forgot-password", registerLimiter, async (req, res) => {
       normalizedEmail.length > 191 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Format email tidak valid.",
       });
     }
@@ -866,7 +866,7 @@ router.post("/reset-password", verifyLimiter, async (req, res) => {
       typeof otp !== "string" ||
       typeof newPassword !== "string"
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Format data reset password tidak valid.",
       });
     }
@@ -874,19 +874,19 @@ router.post("/reset-password", verifyLimiter, async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!normalizedEmail || !otp.trim() || !newPassword) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Email, kode OTP, dan password baru wajib diisi.",
       });
     }
 
     if (!/^\d{6}$/.test(otp)) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP harus terdiri dari 6 digit.",
       });
     }
 
     if (newPassword.length < 8 || newPassword.length > 128) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Password baru harus terdiri dari 8 sampai 128 karakter.",
       });
     }
@@ -902,7 +902,7 @@ router.post("/reset-password", verifyLimiter, async (req, res) => {
     });
 
     if (!otpRecord || otpRecord.usedAt) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP tidak ditemukan atau sudah digunakan.",
       });
     }
@@ -914,7 +914,7 @@ router.post("/reset-password", verifyLimiter, async (req, res) => {
     }
 
     if (new Date() > otpRecord.expiresAt) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP sudah kedaluwarsa. Silakan minta OTP baru.",
       });
     }
@@ -935,12 +935,12 @@ router.post("/reset-password", verifyLimiter, async (req, res) => {
       });
 
       if (attemptResult.count === 0) {
-        return res.status(400).json({
+        return res.status(422).json({
           message: "Kode OTP sudah tidak dapat digunakan.",
         });
       }
 
-      return res.status(400).json({
+      return res.status(422).json({
         message:
           "Kode OTP salah. Sisa percobaan: " + (5 - otpRecord.attempts - 1),
       });
@@ -984,13 +984,13 @@ router.post("/reset-password", verifyLimiter, async (req, res) => {
     });
   } catch (error) {
     if (error.message === "ACCOUNT_INVALID") {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Akun tidak ditemukan atau belum diverifikasi.",
       });
     }
 
     if (error.message === "OTP_NO_LONGER_VALID") {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode OTP sudah tidak dapat digunakan.",
       });
     }
@@ -1049,7 +1049,7 @@ router.put("/profile", authMiddleware, async (req, res) => {
     const { nama, namaUsaha, deskripsiUsaha } = req.body;
 
     if (typeof nama !== "string" || typeof namaUsaha !== "string") {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama pengguna dan nama usaha harus berupa teks.",
       });
     }
@@ -1059,7 +1059,7 @@ router.put("/profile", authMiddleware, async (req, res) => {
       deskripsiUsaha !== null &&
       typeof deskripsiUsaha !== "string"
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Deskripsi usaha harus berupa teks.",
       });
     }
@@ -1069,19 +1069,19 @@ router.put("/profile", authMiddleware, async (req, res) => {
     const deskripsiBersih = deskripsiUsaha?.trim() || null;
 
     if (!namaBersih || !namaUsahaBersih) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama pengguna dan nama usaha wajib diisi.",
       });
     }
 
     if (namaBersih.length > 100 || namaUsahaBersih.length > 150) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama pengguna atau nama usaha terlalu panjang.",
       });
     }
 
     if (deskripsiBersih && deskripsiBersih.length > 255) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Deskripsi usaha maksimal 255 karakter.",
       });
     }
@@ -1135,19 +1135,19 @@ router.put("/change-password", authMiddleware, async (req, res) => {
       typeof currentPassword !== "string" ||
       typeof newPassword !== "string"
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Format password tidak valid.",
       });
     }
 
     if (!currentPassword || !newPassword) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Password saat ini dan password baru wajib diisi.",
       });
     }
 
     if (newPassword.length < 8 || newPassword.length > 128) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Password baru harus terdiri dari 8 sampai 128 karakter.",
       });
     }
@@ -1172,7 +1172,7 @@ router.put("/change-password", authMiddleware, async (req, res) => {
     );
 
     if (!isCurrentValid) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Password saat ini salah.",
       });
     }
