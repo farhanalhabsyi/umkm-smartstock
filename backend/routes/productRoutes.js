@@ -85,7 +85,7 @@ router.post("/", async (req, res) => {
       kode !== null &&
       typeof kode !== "string"
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode produk harus berupa teks.",
       });
     }
@@ -93,7 +93,7 @@ router.post("/", async (req, res) => {
     const manualCode = typeof kode === "string" ? kode.trim() : "";
 
     if (manualCode.length > 50) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kode produk maksimal 50 karakter.",
       });
     }
@@ -105,7 +105,7 @@ router.post("/", async (req, res) => {
       hargaJual == null ||
       categoryId == null
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Nama, harga beli, harga jual, dan kategori wajib diisi.",
       });
     }
@@ -122,7 +122,7 @@ router.post("/", async (req, res) => {
       !Number.isFinite(hargaJualNum) ||
       hargaJualNum < 0
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Harga harus berupa angka nonnegatif.",
       });
     }
@@ -133,13 +133,13 @@ router.post("/", async (req, res) => {
       !Number.isInteger(stokMinimumNum) ||
       stokMinimumNum < 0
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Stok dan stok minimum harus berupa bilangan bulat nonnegatif.",
       });
     }
 
     if (!Number.isInteger(categoryIdNum) || categoryIdNum <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kategori tidak valid.",
       });
     }
@@ -148,7 +148,7 @@ router.post("/", async (req, res) => {
       satuan !== undefined &&
       (typeof satuan !== "string" || !satuan.trim())
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Satuan tidak boleh kosong.",
       });
     }
@@ -162,7 +162,7 @@ router.post("/", async (req, res) => {
     });
 
     if (!category) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kategori tidak ditemukan dalam bisnis Anda.",
       });
     }
@@ -217,7 +217,7 @@ router.post("/", async (req, res) => {
     }
 
     if (error.code === "P2003" || error.code === "P2025") {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Kategori yang dipilih tidak valid.",
       });
     }
@@ -234,7 +234,7 @@ router.put("/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "ID produk tidak valid.",
       });
     }
@@ -254,7 +254,7 @@ router.put("/:id", async (req, res) => {
 
     if (kode !== undefined) {
       if (typeof kode !== "string" || !kode.trim()) {
-        return res.status(400).json({
+        return res.status(422).json({
           message: "Kode produk tidak boleh kosong.",
         });
       }
@@ -263,7 +263,7 @@ router.put("/:id", async (req, res) => {
 
     if (nama !== undefined) {
       if (typeof nama !== "string" || !nama.trim()) {
-        return res.status(400).json({
+        return res.status(422).json({
           message: "Nama produk tidak boleh kosong.",
         });
       }
@@ -272,7 +272,7 @@ router.put("/:id", async (req, res) => {
 
     if (satuan !== undefined) {
       if (typeof satuan !== "string" || !satuan.trim()) {
-        return res.status(400).json({
+        return res.status(422).json({
           message: "Satuan tidak boleh kosong.",
         });
       }
@@ -284,7 +284,7 @@ router.put("/:id", async (req, res) => {
         const value = Number(req.body[field]);
 
         if (!Number.isFinite(value) || value < 0) {
-          return res.status(400).json({
+          return res.status(422).json({
             message: `${field} harus berupa angka nonnegatif.`,
           });
         }
@@ -298,7 +298,7 @@ router.put("/:id", async (req, res) => {
         const value = Number(req.body[field]);
 
         if (!Number.isInteger(value) || value < 0) {
-          return res.status(400).json({
+          return res.status(422).json({
             message: `${field} harus berupa bilangan bulat nonnegatif.`,
           });
         }
@@ -311,7 +311,7 @@ router.put("/:id", async (req, res) => {
       const value = Number(categoryId);
 
       if (!Number.isInteger(value) || value <= 0) {
-        return res.status(400).json({
+        return res.status(422).json({
           message: "Kategori tidak valid.",
         });
       }
@@ -325,7 +325,7 @@ router.put("/:id", async (req, res) => {
       });
 
       if (!category) {
-        return res.status(400).json({
+        return res.status(422).json({
           message: "Kategori tidak ditemukan dalam bisnis Anda.",
         });
       }
@@ -423,7 +423,7 @@ router.patch("/:id/restore", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "ID produk tidak valid.",
       });
     }
@@ -470,7 +470,7 @@ router.delete("/:id", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "ID produk tidak valid.",
       });
     }
@@ -508,7 +508,7 @@ router.delete("/:id/permanent", async (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "ID produk tidak valid.",
       });
     }
@@ -531,7 +531,7 @@ router.delete("/:id/permanent", async (req, res) => {
     }
 
     if (product.aktif) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Arsipkan produk terlebih dahulu sebelum menghapus permanen.",
       });
     }

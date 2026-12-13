@@ -52,19 +52,19 @@ router.post("/", async (req, res) => {
     const tipe = String(jenis || "").toUpperCase();
 
     if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Produk yang dipilih tidak valid.",
       });
     }
 
     if (!["MASUK", "KELUAR"].includes(tipe)) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Jenis stok harus MASUK atau KELUAR.",
       });
     }
 
     if (!Number.isInteger(qty) || qty <= 0) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Jumlah stok harus bilangan bulat lebih dari 0.",
       });
     }
@@ -73,7 +73,7 @@ router.post("/", async (req, res) => {
       catatan != null &&
       (typeof catatan !== "string" || catatan.length > 255)
     ) {
-      return res.status(400).json({
+      return res.status(422).json({
         message: "Catatan maksimal 255 karakter.",
       });
     }
@@ -100,7 +100,7 @@ router.post("/", async (req, res) => {
         const error = new Error(
           `Stok tidak mencukupi. Stok tersedia: ${product.stok}.`
         );
-        error.statusCode = 400;
+        error.statusCode = 422;
         throw error;
       }
 
@@ -126,7 +126,7 @@ router.post("/", async (req, res) => {
         const error = new Error(
           "Stok tidak mencukupi atau produk tidak lagi tersedia."
         );
-        error.statusCode = 400;
+        error.statusCode = 422;
         throw error;
       }
 

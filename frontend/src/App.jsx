@@ -37,6 +37,12 @@ const initialStockForm = {
   catatan: "",
 };
 
+function unwrapArray(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+}
+
 function computeLocalNextProductCode(productList) {
   let maxNum = 0;
   for (const item of productList) {
@@ -295,13 +301,14 @@ function App() {
 
       if (requestId !== fetchSeqRef.current) return;
 
-      setProducts(productData);
-      setCategories(categoryData);
-      setStockMovements(stockData);
+      setProducts(unwrapArray(productData));
+      setCategories(unwrapArray(categoryData));
+      setStockMovements(unwrapArray(stockData));
 
       apiFetch(`${API_URL}/auth/profile`)
         .then((res) => (res.ok ? res.json() : null))
-        .then((profileData) => {
+        .then((profileJson) => {
+          const profileData = profileJson?.data ?? profileJson;
           if (requestId !== fetchSeqRef.current || !profileData) return;
           setProfileForm({
             nama: profileData.user?.nama ?? "",
@@ -351,7 +358,7 @@ function App() {
     try {
       const response = await apiFetch(`${API_URL}/products/archived`);
       if (!response.ok) throw new Error("Gagal mengambil produk arsip.");
-      setArchivedProducts(await response.json());
+      setArchivedProducts(unwrapArray(await response.json()));
     } catch (err) {
       console.error("Gagal mengambil produk arsip:", err);
       setError("Gagal mengambil daftar produk yang diarsipkan.");
@@ -612,9 +619,10 @@ function App() {
     try {
       const response = await apiFetch(`${API_URL}/products/next-code`);
       if (response.ok) {
-        const data = await response.json();
-        if (typeof data?.kode === "string" && data.kode.trim()) {
-          return data.kode.trim();
+        const json = await response.json();
+        const kode = json?.data?.kode ?? json?.kode;
+        if (typeof kode === "string" && kode.trim()) {
+          return kode.trim();
         }
       }
     } catch {
@@ -793,7 +801,7 @@ function App() {
     if (!response.ok) {
       throw new Error("Gagal mengambil data produk arsip.");
     }
-    const archivedData = await response.json();
+    const archivedData = unwrapArray(await response.json());
     return [
       ...products.map((product) => ({ ...product, statusProduk: "Aktif" })),
       ...archivedData.map((product) => ({
