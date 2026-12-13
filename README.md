@@ -2,7 +2,27 @@
 
 Sistem Informasi Manajemen Stok Barang berbasis web **multi-UMKM** untuk membantu pelaku usaha (seperti toko kelontong/sembako) mengelola katalog produk, kategori, pergerakan stok masuk/keluar, peringatan stok menipis, perencanaan restock, serta laporan inventaris secara digital.
 
-Live Demo: https://umkm-smartstock.vercel.app/
+- **Live Demo (Production HTTPS):** https://umkm-smartstock.vercel.app/
+- **Repository GitHub:** https://github.com/farhanalhabsyi/umkm-smartstock
+- **Dokumen PRD (7 Bab):** [docs/PRD_UMKM_SmartStock.md](docs/PRD_UMKM_SmartStock.md)
+- **Postman Collection v2.1:** [postman_collection.json](postman_collection.json)
+- **Matriks Kontribusi Tim:** [CONTRIBUTIONS.md](CONTRIBUTIONS.md)
+
+## Akun Demo Pengujian (Testing Credentials)
+
+| Role / Hak Akses | Email | Password | Keterangan Akses |
+| :--- | :--- | :--- | :--- |
+| **Pemilik Usaha (Demo)** | `demo@smartstock.test` | `SmartStock123!` | Akses penuh Dashboard, Produk, Kategori, Riwayat Stok, Laporan, dan Pengaturan (dibuat otomatis melalui `npm run seed`) |
+
+> **Catatan:** Pengguna juga dapat mendaftarkan akun usaha baru secara mandiri melalui halaman **Daftar** dengan verifikasi OTP 6 digit via Email.
+
+## Tim Pengembang
+
+| No | Nama Lengkap | NPM | Peran | GitHub |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | **M Farhan Alhabsyi** | `22312084` | Full-Stack Developer (Project Lead, Database, Backend API, Security, & Frontend UI/UX) | `@farhanalhabsyi` |
+
+Detail pembagian modul dan log kontribusi tersedia di [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
 
 ## Fitur Utama
 
@@ -76,12 +96,14 @@ umkm-smartstock/
 ### 1. Backend
 ```bash
 cd backend
+cp .env.example .env
 npm install
 npx prisma generate
+npm run seed
 npm test
 npm run dev
 ```
-Pastikan `backend/.env` berisi variabel yang diperlukan:
+Pastikan `backend/.env` berisi variabel yang diperlukan (lihat template di [`.env.example`](.env.example) atau [`backend/.env.example`](backend/.env.example)):
 - `DATABASE_URL`
 - `JWT_SECRET`
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
@@ -89,6 +111,7 @@ Pastikan `backend/.env` berisi variabel yang diperlukan:
 ### 2. Frontend
 ```bash
 cd frontend
+cp .env.example .env
 npm install
 npm run lint
 npm run build
@@ -98,7 +121,9 @@ Secara default frontend mengarah ke `http://localhost:3000/api` (dapat diatur me
 
 ## Ringkasan Endpoint API
 
+Dokumentasi lengkap siap import ke Postman tersedia di [`postman_collection.json`](postman_collection.json).
+
 - **Auth & Profil (`/api/auth`)**: `POST /register`, `POST /verify-email`, `POST /resend-otp`, `POST /login`, `POST /forgot-password`, `POST /reset-password`, `GET /profile`, `PUT /profile`, `PUT /change-password`
-- **Produk (`/api/products`)**: `GET /`, `POST /`, `PUT /:id` *(dengan audit trail stok otomatis)*, `DELETE /:id` *(arsip)*, `GET /archived`, `PATCH /:id/restore`, `DELETE /:id/permanent`
+- **Produk (`/api/products`)**: `GET /next-code` *(kode otomatis `PRD-001`)*, `GET /`, `POST /`, `PUT /:id` *(dengan audit trail stok otomatis)*, `DELETE /:id` *(arsip)*, `GET /archived`, `PATCH /:id/restore`, `DELETE /:id/permanent`
 - **Kategori (`/api/categories`)**: `GET /`, `POST /`, `PUT /:id`, `DELETE /:id`
 - **Stok (`/api/stock`)**: `GET /`, `POST /`
