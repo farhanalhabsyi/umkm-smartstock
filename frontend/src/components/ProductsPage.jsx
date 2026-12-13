@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FormField, Pagination, inputClass } from "./ui.jsx";
 import { formatRupiah } from "../utils/exportReports.js";
+import { useDebouncedValue } from "../utils/useDebouncedValue.js";
 
 const PAGE_SIZE = 15;
 
@@ -134,9 +135,10 @@ export default function ProductsPage({
 }) {
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState("TERBARU");
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 350);
 
   const filteredProducts = products.filter((product) => {
-    const keyword = searchTerm.trim().toLowerCase();
+    const keyword = debouncedSearchTerm.trim().toLowerCase();
 
     const matchesSearch =
       !keyword ||

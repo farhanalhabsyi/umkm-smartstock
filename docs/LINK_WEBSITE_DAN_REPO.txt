@@ -1,0 +1,17 @@
+========================================================
+PROYEK PEMROGRAMAN WEB 2 - TUGAS KELOMPOK (TK-01)
+========================================================
+Nama Aplikasi     : UMKM SmartStock
+Pengembang        : M Farhan Alhabsyi (NPM: 22312084)
+Studi Kasus       : Sistem Informasi Manajemen Stok Barang Multi-UMKM
+
+URL Website Live  : https://umkm-smartstock.vercel.app/
+Link GitHub Repo  : https://github.com/farhanalhabsyi/umkm-smartstock
+Dokumen PRD       : https://github.com/farhanalhabsyi/umkm-smartstock/blob/main/docs/PRD_UMKM_SmartStock.md
+Postman Collection: https://github.com/farhanalhabsyi/umkm-smartstock/blob/main/postman_collection.json
+
+AKUN DEMO PENGUJIAN:
+1. Pemilik Usaha (Demo) : demo@smartstock.test | SmartStock123!
+   (Usaha: Toko Sembako Berkah (Demo) — 4 Kategori, 8 Produk, 6 Riwayat Stok)
+2. Registrasi Mandiri   : Tersedia di halaman Daftar dengan verifikasi OTP 6 digit via Email.
+========================================================

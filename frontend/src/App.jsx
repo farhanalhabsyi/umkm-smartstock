@@ -17,6 +17,7 @@ import {
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 const AUTH_STORAGE_KEY = "smartstock_auth";
+const THEME_STORAGE_KEY = "smartstock_theme";
 
 const initialForm = {
   kode: "",
@@ -86,7 +87,29 @@ function clearAuthSession() {
 
 function App() {
   const [auth, setAuth] = useState(loadSavedAuth);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) === "light"
+        ? "light"
+        : "dark";
+    } catch {
+      return "dark";
+    }
+  });
   const fetchSeqRef = useRef(0);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  function handleToggleTheme() {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  }
 
   const [activePage, setActivePage] = useState("dashboard");
   const [products, setProducts] = useState([]);
@@ -874,6 +897,8 @@ function App() {
           activePage={activePage}
           auth={auth}
           loading={loading}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
           onRefresh={fetchData}
           onLogout={handleLogout}
         />

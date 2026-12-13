@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FormField, Pagination, inputClass } from "./ui.jsx";
+import { useDebouncedValue } from "../utils/useDebouncedValue.js";
 
 const PAGE_SIZE = 15;
 
@@ -123,8 +124,10 @@ export default function StockHistoryPage({
     onStockChange({ target: { name, value } });
   }
 
+  const debouncedStockSearch = useDebouncedValue(stockSearch, 350);
+
   const filteredStockMovements = stockMovements.filter((movement) => {
-    const keyword = stockSearch.trim().toLowerCase();
+    const keyword = debouncedStockSearch.trim().toLowerCase();
 
     const matchesSearch =
       !keyword ||

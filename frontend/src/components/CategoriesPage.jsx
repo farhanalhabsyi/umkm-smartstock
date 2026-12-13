@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { inputClass } from "./ui.jsx";
 import { formatRupiah } from "../utils/exportReports.js";
+import { useDebouncedValue } from "../utils/useDebouncedValue.js";
 
 function formatCompactRupiah(value) {
   const num = Number(value) || 0;
@@ -85,6 +86,7 @@ export default function CategoriesPage({
   onSelectCategory,
 }) {
   const [categorySearch, setCategorySearch] = useState("");
+  const debouncedCategorySearch = useDebouncedValue(categorySearch, 350);
   const [sortBy, setSortBy] = useState("VALUASI");
 
   const enrichedCategories = categories.map((category) => {
@@ -132,7 +134,7 @@ export default function CategoriesPage({
 
   const filteredCategories = enrichedCategories
     .filter((category) => {
-      const keyword = categorySearch.trim().toLowerCase();
+      const keyword = debouncedCategorySearch.trim().toLowerCase();
       return !keyword || category.nama.toLowerCase().includes(keyword);
     })
     .sort((a, b) => {

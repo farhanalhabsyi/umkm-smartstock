@@ -71,6 +71,30 @@ function IconLogout({ className = "h-4 w-4" }) {
   );
 }
 
+function IconSun({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="5" />
+      <line x1="12" y1="1" x2="12" y2="3" />
+      <line x1="12" y1="21" x2="12" y2="23" />
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+      <line x1="1" y1="12" x2="3" y2="12" />
+      <line x1="21" y1="12" x2="23" y2="12" />
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+    </svg>
+  );
+}
+
+function IconMoon({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </svg>
+  );
+}
+
 const MENU_ITEMS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "products", label: "Produk" },
@@ -176,8 +200,17 @@ export function Sidebar({ activePage, onSelectPage, auth, lowStockCount = 0 }) {
   );
 }
 
-export function TopHeader({ activePage, auth, loading, onRefresh, onLogout }) {
+export function TopHeader({
+  activePage,
+  auth,
+  loading,
+  theme = "dark",
+  onToggleTheme,
+  onRefresh,
+  onLogout,
+}) {
   const meta = PAGE_META[activePage] || PAGE_META.dashboard;
+  const isLight = theme === "light";
 
   return (
     <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] bg-[#10182C]/90 px-5 py-4 backdrop-blur-md sm:px-8">
@@ -194,11 +227,24 @@ export function TopHeader({ activePage, auth, loading, onRefresh, onLogout }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {onToggleTheme && (
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            title={isLight ? "Beralih ke Mode Gelap" : "Beralih ke Mode Terang"}
+            aria-label={isLight ? "Beralih ke Mode Gelap" : "Beralih ke Mode Terang"}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-blue-400/40 hover:bg-white/[0.08] active:scale-95"
+          >
+            {isLight ? <IconMoon /> : <IconSun />}
+            <span className="hidden sm:inline">{isLight ? "Dark" : "Light"}</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-blue-400/40 hover:bg-white/[0.08] disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-blue-400/40 hover:bg-white/[0.08] active:scale-95 disabled:opacity-50"
         >
           <IconRefresh className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           {loading ? "Memuat..." : "Refresh"}
