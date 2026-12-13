@@ -45,10 +45,20 @@ html[data-theme="light"] header {
   border-color: #e2e8f0 !important;
 }
 
-html[data-theme="light"] section {
+html[data-theme="light"] section,
+html[data-theme="light"] article,
+html[data-theme="light"] aside > div.mt-auto,
+html[data-theme="light"] [class*="bg-[#1"],
+html[data-theme="light"] [class*="bg-[#0"] {
   background: #ffffff !important;
   border-color: #e2e8f0 !important;
   box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] button[class*="bg-white/"] {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
 }
 
 html[data-theme="light"] h1,

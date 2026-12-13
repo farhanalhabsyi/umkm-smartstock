@@ -121,9 +121,24 @@ Secara default frontend mengarah ke `http://localhost:3000/api` (dapat diatur me
 
 ## Ringkasan Endpoint API
 
-Dokumentasi lengkap siap import ke Postman tersedia di [`postman_collection.json`](postman_collection.json).
+Dokumentasi lengkap siap import ke Postman tersedia di [`postman_collection.json`](postman_collection.json). Seluruh endpoint menggunakan amplop JSON standar `{ status, message, data }` dan mengembalikan **HTTP `422`** untuk kesalahan validasi input.
 
 - **Auth & Profil (`/api/auth`)**: `POST /register`, `POST /verify-email`, `POST /resend-otp`, `POST /login`, `POST /forgot-password`, `POST /reset-password`, `GET /profile`, `PUT /profile`, `PUT /change-password`
 - **Produk (`/api/products`)**: `GET /next-code` *(kode otomatis `PRD-001`)*, `GET /`, `POST /`, `PUT /:id` *(dengan audit trail stok otomatis)*, `DELETE /:id` *(arsip)*, `GET /archived`, `PATCH /:id/restore`, `DELETE /:id/permanent`
 - **Kategori (`/api/categories`)**: `GET /`, `POST /`, `PUT /:id`, `DELETE /:id`
 - **Stok (`/api/stock`)**: `GET /`, `POST /`
+
+## Tangkapan Layar Aplikasi (Live Production)
+
+| Halaman | Tampilan |
+| :--- | :--- |
+| **1. Halaman Login & Auth** | ![Login](docs/screenshots/01-login.png) |
+| **2. Dashboard Eksekutif (Dark Mode)** | ![Dashboard Dark](docs/screenshots/02-dashboard-dark.png) |
+| **3. Dashboard (Light Mode Switcher)** | ![Dashboard Light](docs/screenshots/03-dashboard-light.png) |
+| **4. Katalog Produk & Auto-Code** | ![Produk](docs/screenshots/04-produk.png) |
+| **5. Manajemen Kategori** | ![Kategori](docs/screenshots/05-kategori.png) |
+| **6. Buku Besar & Pergerakan Stok** | ![Riwayat Stok](docs/screenshots/06-riwayat-stok.png) |
+| **7. Pusat Laporan & Restock Planner** | ![Laporan](docs/screenshots/07-laporan.png) |
+| **8. Pengaturan Profil & Password** | ![Pengaturan](docs/screenshots/08-pengaturan.png) |
+| **9. Responsif Mobile (375px)** | ![Mobile 375px](docs/screenshots/09-mobile-375px.png) |
+| **10. Proteksi Secret (`/.env` → 404)** | ![Proteksi Env](docs/screenshots/10-env-404.png) |
