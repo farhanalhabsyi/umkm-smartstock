@@ -33,39 +33,164 @@ html[data-theme="light"] #root > div {
   color: #0f172a !important;
 }
 
+/* Sidebar & Mobile Nav */
 html[data-theme="light"] aside,
 html[data-theme="light"] nav {
+  background: #ffffff !important;
   background-color: #ffffff !important;
   border-color: #e2e8f0 !important;
   color: #0f172a !important;
+  box-shadow: none !important;
 }
 
-html[data-theme="light"] header {
-  background-color: rgba(255, 255, 255, 0.9) !important;
-  border-color: #e2e8f0 !important;
+html[data-theme="light"] aside button:not([class*="from-blue-500"]),
+html[data-theme="light"] nav button:not([class*="bg-blue-500"]) {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #475569 !important;
+  box-shadow: none !important;
 }
 
-html[data-theme="light"] section,
-html[data-theme="light"] article,
-html[data-theme="light"] aside > div.mt-auto,
-html[data-theme="light"] [class*="bg-[#1"],
-html[data-theme="light"] [class*="bg-[#0"] {
-  background: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08) !important;
-}
-
-html[data-theme="light"] button[class*="bg-white/"] {
+html[data-theme="light"] aside button:not([class*="from-blue-500"]):hover,
+html[data-theme="light"] nav button:not([class*="bg-blue-500"]):hover {
   background-color: #f1f5f9 !important;
-  border-color: #cbd5e1 !important;
   color: #0f172a !important;
 }
 
+html[data-theme="light"] aside button[class*="from-blue-500"],
+html[data-theme="light"] nav button[class*="bg-blue-500"] {
+  background: #eff6ff !important;
+  border-color: #bfdbfe !important;
+  color: #1d4ed8 !important;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.08) !important;
+}
+
+html[data-theme="light"] aside button[class*="from-blue-500"] .bg-blue-400 {
+  background-color: #2563eb !important;
+}
+
+/* Sticky Top Header */
+html[data-theme="light"] header {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Card Surfaces (Sections, Articles, Forms, KPI Cards, Category Cards, Modals) */
+html[data-theme="light"] section,
+html[data-theme="light"] article,
+html[data-theme="light"] aside > div.mt-auto,
+html[data-theme="light"] div[class*="from-[#1"],
+html[data-theme="light"] div[class*="from-[#0"],
+html[data-theme="light"] form[class*="from-[#1"],
+html[data-theme="light"] form[class*="from-[#0"],
+html[data-theme="light"] div[class*=" bg-[#1"],
+html[data-theme="light"] div[class^="bg-[#1"],
+html[data-theme="light"] div[class*="bg-[#0E1629"] {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -14px rgba(15, 23, 42, 0.1) !important;
+}
+
+html[data-theme="light"] div[class*="bg-[#0E1629"]:hover {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Subtle Inner Panels, Pills & Dark Containers (any element: div, span, li, tr, thead, tfoot) */
+html[data-theme="light"] [class*=" bg-[#0B1120"]:not(input):not(select):not(textarea):not(button),
+html[data-theme="light"] [class^="bg-[#0B1120"]:not(input):not(select):not(textarea):not(button),
+html[data-theme="light"] [class*=" bg-[#080E1C"]:not(input):not(select):not(textarea):not(button),
+html[data-theme="light"] [class^="bg-[#080E1C"]:not(input):not(select):not(textarea):not(button) {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="light"] span[class*=" bg-[#0B1120"],
+html[data-theme="light"] span[class^="bg-[#0B1120"] {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+  color: #334155 !important;
+}
+
+html[data-theme="light"] div.rounded-full[class*=" bg-[#0B1120"] {
+  background-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] div[class*=" bg-white/["],
+html[data-theme="light"] div[class^="bg-white/["],
+html[data-theme="light"] li[class*=" bg-white/["],
+html[data-theme="light"] span[class*=" bg-white/["] {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Secondary / Glass Buttons (only actual bg-white/, NOT hover:bg-white/) */
+html[data-theme="light"] button[class*=" bg-white/"],
+html[data-theme="light"] button[class^="bg-white/"],
+html[data-theme="light"] button[class*=" bg-[#0"],
+html[data-theme="light"] button[class^="bg-[#0"] {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+html[data-theme="light"] button[class*=" bg-white/"]:hover,
+html[data-theme="light"] button[class^="bg-white/"]:hover,
+html[data-theme="light"] button[class*=" bg-[#0"]:hover,
+html[data-theme="light"] button[class^="bg-[#0"]:hover {
+  background-color: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+/* Borders, Dividers & Rings that were dark-mode specific */
+html[data-theme="light"] [class*=" border-white/"],
+html[data-theme="light"] [class^="border-white/"],
+html[data-theme="light"] .border-slate-700\/70 {
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .border-slate-600 {
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] [class*="divide-white/"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] [class*=" ring-white/"],
+html[data-theme="light"] [class^="ring-white/"] {
+  --tw-ring-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] [class*="ring-[#131C33]"] {
+  --tw-ring-color: #ffffff !important;
+}
+
+/* Progress Bar Tracks */
+html[data-theme="light"] .bg-slate-800,
+html[data-theme="light"] .bg-slate-900,
+html[data-theme="light"] [class*=" bg-slate-800"],
+html[data-theme="light"] [class*=" bg-slate-900"] {
+  background-color: #e2e8f0 !important;
+}
+
+/* Base Typography */
 html[data-theme="light"] h1,
 html[data-theme="light"] h2,
 html[data-theme="light"] h3,
 html[data-theme="light"] h4,
 html[data-theme="light"] .text-white {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] h3.text-transparent,
+html[data-theme="light"] .bg-clip-text.text-transparent {
+  background: none !important;
+  -webkit-text-fill-color: #0f172a !important;
   color: #0f172a !important;
 }
 
@@ -80,27 +205,211 @@ html[data-theme="light"] .text-slate-500 {
   color: #475569 !important;
 }
 
+html[data-theme="light"] .text-slate-600 {
+  color: #94a3b8 !important;
+}
+
+/* Accessible Semantic Text Colors for Light Backgrounds */
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] [class*="text-emerald-300/"] {
+  color: #047857 !important;
+}
+
+html[data-theme="light"] .text-emerald-400 {
+  color: #059669 !important;
+}
+
+html[data-theme="light"] .text-blue-200,
+html[data-theme="light"] .text-blue-300 {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="light"] .text-blue-400,
+html[data-theme="light"] [class*="text-blue-400/"] {
+  color: #2563eb !important;
+}
+
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] [class*="text-amber-300/"] {
+  color: #b45309 !important;
+}
+
+html[data-theme="light"] .text-amber-400 {
+  color: #d97706 !important;
+}
+
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] [class*="text-rose-300/"] {
+  color: #be123c !important;
+}
+
+html[data-theme="light"] .text-rose-400 {
+  color: #e11d48 !important;
+}
+
+html[data-theme="light"] .text-violet-300,
+html[data-theme="light"] .text-violet-400,
+html[data-theme="light"] .text-purple-200,
+html[data-theme="light"] .text-purple-300 {
+  color: #6d28d9 !important;
+}
+
+html[data-theme="light"] .text-orange-300 {
+  color: #c2410c !important;
+}
+
+/* Tinted Semantic Badges & Soft Action Buttons (exclude hover: variants) */
+html[data-theme="light"] [class*=" bg-emerald-500/"],
+html[data-theme="light"] [class^="bg-emerald-500/"] {
+  background-color: #ecfdf5 !important;
+}
+
+html[data-theme="light"] [class*=" bg-blue-500/"]:not(.bg-blue-500\/70),
+html[data-theme="light"] [class^="bg-blue-500/"]:not(.bg-blue-500\/70) {
+  background-color: #eff6ff !important;
+}
+
+html[data-theme="light"] [class*=" bg-amber-500/"],
+html[data-theme="light"] [class^="bg-amber-500/"] {
+  background-color: #fffbeb !important;
+}
+
+html[data-theme="light"] [class*=" bg-rose-500/"],
+html[data-theme="light"] [class^="bg-rose-500/"] {
+  background-color: #fff1f2 !important;
+}
+
+html[data-theme="light"] [class*=" bg-violet-500/"],
+html[data-theme="light"] [class^="bg-violet-500/"],
+html[data-theme="light"] [class*=" bg-purple-500/"],
+html[data-theme="light"] [class^="bg-purple-500/"] {
+  background-color: #f5f3ff !important;
+}
+
+html[data-theme="light"] [class*=" bg-orange-500/"],
+html[data-theme="light"] [class^="bg-orange-500/"] {
+  background-color: #fff7ed !important;
+}
+
+/* Crisp Hover States for Soft Semantic Action Buttons */
+html[data-theme="light"] button[class*=" bg-blue-500/"]:hover,
+html[data-theme="light"] button[class^="bg-blue-500/"]:hover {
+  background-color: #dbeafe !important;
+  color: #1e40af !important;
+}
+
+html[data-theme="light"] button[class*=" bg-emerald-500/"]:hover,
+html[data-theme="light"] button[class^="bg-emerald-500/"]:hover {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+}
+
+html[data-theme="light"] button[class*=" bg-amber-500/"]:hover,
+html[data-theme="light"] button[class^="bg-amber-500/"]:hover {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+}
+
+html[data-theme="light"] button[class*=" bg-rose-500/"]:hover,
+html[data-theme="light"] button[class^="bg-rose-500/"]:hover {
+  background-color: #ffe4e6 !important;
+  color: #9f1239 !important;
+}
+
+html[data-theme="light"] button[class*=" bg-purple-500/"]:hover,
+html[data-theme="light"] button[class^="bg-purple-500/"]:hover {
+  background-color: #ede9fe !important;
+  color: #5b21b6 !important;
+}
+
+/* Solid & Gradient Primary Buttons / Brand Badges Keep Crisp White Text */
+html[data-theme="light"] .bg-blue-600,
+html[data-theme="light"] .bg-blue-600 *,
+html[data-theme="light"] .bg-indigo-600,
+html[data-theme="light"] .bg-indigo-600 *,
+html[data-theme="light"] .bg-emerald-600,
+html[data-theme="light"] .bg-emerald-600 *,
+html[data-theme="light"] .bg-rose-600,
+html[data-theme="light"] .bg-rose-600 *,
+html[data-theme="light"] .bg-violet-600,
+html[data-theme="light"] .bg-violet-600 *,
+html[data-theme="light"] button.bg-emerald-500,
+html[data-theme="light"] button.bg-rose-500,
+html[data-theme="light"] [class*="from-blue-500"][class*="to-violet"],
+html[data-theme="light"] button[class*="from-blue-600"],
+html[data-theme="light"] button[class*="from-emerald-500"][class*="to-teal"],
+html[data-theme="light"] button[class*="from-rose-600"],
+html[data-theme="light"] button[class*="from-rose-500"][class*="to-orange"] {
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] button.bg-emerald-500 {
+  background-color: #059669 !important;
+}
+
+html[data-theme="light"] button.bg-rose-500 {
+  background-color: #e11d48 !important;
+}
+
+html[data-theme="light"] button[class*="from-emerald-500"][class*="to-teal"] {
+  background-image: linear-gradient(to right, #059669, #0d9488) !important;
+}
+
+/* Form Controls */
 html[data-theme="light"] input,
 html[data-theme="light"] select,
 html[data-theme="light"] textarea {
-  background-color: #f8fafc !important;
+  background-color: #ffffff !important;
   border-color: #cbd5e1 !important;
   color: #0f172a !important;
 }
 
-html[data-theme="light"] table thead {
+html[data-theme="light"] input::placeholder,
+html[data-theme="light"] textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Tables */
+html[data-theme="light"] table thead,
+html[data-theme="light"] table thead tr {
+  background-color: #f1f5f9 !important;
+  color: #475569 !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] table thead th {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] table tfoot,
+html[data-theme="light"] table tfoot tr {
   background-color: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
 }
 
 html[data-theme="light"] table tr {
   border-color: #e2e8f0 !important;
 }
 
-html[data-theme="light"] .bg-blue-600,
-html[data-theme="light"] .bg-indigo-600,
-html[data-theme="light"] .bg-emerald-600,
-html[data-theme="light"] .bg-rose-600 {
-  color: #ffffff !important;
+html[data-theme="light"] table tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+/* Floating Toasts */
+html[data-theme="light"] [role="alert"][class*="bg-[#1B1325"] {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #9f1239 !important;
+}
+
+html[data-theme="light"] [role="status"][class*="bg-[#0F2426"] {
+  background: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+  color: #065f46 !important;
 }
 
 @media print {
