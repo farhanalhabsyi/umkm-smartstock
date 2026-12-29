@@ -112,7 +112,11 @@ async function main() {
     supplierMap[sup.nama] = record.id;
   }
 
-  // 4. Upsert 8 produk sampel (mencakup status Aman, Menipis, dan Habis)
+  const nowMs = Date.now();
+  const oneDayMs = 24 * 60 * 60 * 1000;
+  const daysFromNow = (d) => new Date(nowMs + d * oneDayMs);
+
+  // 4. Upsert 8 produk sampel (mencakup status Aman, Menipis, Habis, dan Kedaluwarsa)
   const sampleProducts = [
     {
       kode: "PRD-001",
@@ -122,6 +126,7 @@ async function main() {
       hargaJual: 76000,
       stok: 24,
       stokMinimum: 5,
+      tanggalKedaluwarsa: daysFromNow(150),
       category: "Sembako",
       supplier: "Distributor Sembako Jaya",
     },
@@ -133,6 +138,7 @@ async function main() {
       hargaJual: 18000,
       stok: 4,
       stokMinimum: 10,
+      tanggalKedaluwarsa: daysFromNow(90),
       category: "Sembako",
       supplier: "Distributor Sembako Jaya",
     },
@@ -144,6 +150,7 @@ async function main() {
       hargaJual: 17500,
       stok: 0,
       stokMinimum: 8,
+      tanggalKedaluwarsa: daysFromNow(180),
       category: "Sembako",
       supplier: "Distributor Sembako Jaya",
     },
@@ -155,6 +162,7 @@ async function main() {
       hargaJual: 29500,
       stok: 18,
       stokMinimum: 6,
+      tanggalKedaluwarsa: daysFromNow(5),
       category: "Sembako",
       supplier: "Distributor Sembako Jaya",
     },
@@ -166,6 +174,7 @@ async function main() {
       hargaJual: 52000,
       stok: 15,
       stokMinimum: 5,
+      tanggalKedaluwarsa: daysFromNow(240),
       category: "Minuman",
       supplier: "Agen Minuman Segar Nusantara",
     },
@@ -177,6 +186,7 @@ async function main() {
       hargaJual: 16500,
       stok: 5,
       stokMinimum: 6,
+      tanggalKedaluwarsa: daysFromNow(20),
       category: "Minuman",
       supplier: "Agen Minuman Segar Nusantara",
     },
@@ -188,6 +198,7 @@ async function main() {
       hargaJual: 122000,
       stok: 12,
       stokMinimum: 4,
+      tanggalKedaluwarsa: daysFromNow(26),
       category: "Makanan Ringan",
       supplier: "Grosir Harian Makmur",
     },
@@ -199,6 +210,7 @@ async function main() {
       hargaJual: 22000,
       stok: 14,
       stokMinimum: 5,
+      tanggalKedaluwarsa: null,
       category: "Kebutuhan Rumah Tangga",
       supplier: "Grosir Harian Makmur",
     },
@@ -220,6 +232,7 @@ async function main() {
         hargaJual: item.hargaJual,
         stok: item.stok,
         stokMinimum: item.stokMinimum,
+        tanggalKedaluwarsa: item.tanggalKedaluwarsa ?? null,
         aktif: true,
         categoryId: categoryMap[item.category],
         supplierId: supplierMap[item.supplier] ?? null,
@@ -232,6 +245,7 @@ async function main() {
         hargaJual: item.hargaJual,
         stok: item.stok,
         stokMinimum: item.stokMinimum,
+        tanggalKedaluwarsa: item.tanggalKedaluwarsa ?? null,
         aktif: true,
         businessId: business.id,
         categoryId: categoryMap[item.category],

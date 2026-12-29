@@ -33,6 +33,57 @@ const productInclude = {
   },
 };
 
+function parseOptionalExpiryDate(raw) {
+  if (raw === undefined) {
+    return { provided: false, valid: true, value: undefined };
+  }
+
+  if (raw === null || raw === "") {
+    return { provided: true, valid: true, value: null };
+  }
+
+  if (typeof raw !== "string") {
+    return {
+      provided: true,
+      valid: false,
+      message: "Format tanggal kedaluwarsa tidak valid.",
+    };
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { provided: true, valid: true, value: null };
+  }
+
+  let parsed;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const [y, m, d] = trimmed.split("-").map(Number);
+    parsed = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+    if (
+      parsed.getUTCFullYear() !== y ||
+      parsed.getUTCMonth() !== m - 1 ||
+      parsed.getUTCDate() !== d
+    ) {
+      return {
+        provided: true,
+        valid: false,
+        message: "Tanggal kedaluwarsa tidak valid.",
+      };
+    }
+  } else {
+    parsed = new Date(trimmed);
+    if (Number.isNaN(parsed.getTime())) {
+      return {
+        provided: true,
+        valid: false,
+        message: "Format tanggal kedaluwarsa tidak valid (gunakan YYYY-MM-DD).",
+      };
+    }
+  }
+
+  return { provided: true, valid: true, value: parsed };
+}
+
 // Semua endpoint produk wajib menggunakan autentikasi
 router.use(authMiddleware);
 
@@ -115,6 +166,7 @@ router.post("/", async (req, res) => {
       hargaJual,
       stok,
       stokMinimum,
+      tanggalKedaluwarsa,
       categoryId,
       supplierId,
     } = req.body;
@@ -232,6 +284,13 @@ router.post("/", async (req, res) => {
       resolvedSupplierId = supplier.id;
     }
 
+    const expiryCheck = parseOptionalExpiryDate(tanggalKedaluwarsa);
+    if (!expiryCheck.valid) {
+      return res.status(422).json({
+        message: expiryCheck.message,
+      });
+    }
+
     const baseData = {
       nama: nama.trim(),
       satuan: satuan?.trim() || "pcs",
@@ -239,6 +298,7 @@ router.post("/", async (req, res) => {
       hargaJual: hargaJualNum,
       stok: stokNum,
       stokMinimum: stokMinimumNum,
+      tanggalKedaluwarsa: expiryCheck.provided ? expiryCheck.value : null,
       categoryId: category.id,
       supplierId: resolvedSupplierId,
       businessId: req.user.businessId,
@@ -318,6 +378,7 @@ router.put("/:id", async (req, res) => {
       hargaJual,
       stok,
       stokMinimum,
+      tanggalKedaluwarsa,
       categoryId,
       supplierId,
     } = req.body;
@@ -433,6 +494,16 @@ router.put("/:id", async (req, res) => {
 
         data.supplierId = supplier.id;
       }
+    }
+
+    const expiryCheck = parseOptionalExpiryDate(tanggalKedaluwarsa);
+    if (!expiryCheck.valid) {
+      return res.status(422).json({
+        message: expiryCheck.message,
+      });
+    }
+    if (expiryCheck.provided) {
+      data.tanggalKedaluwarsa = expiryCheck.value;
     }
 
     const product = await prisma.$transaction(async (tx) => {

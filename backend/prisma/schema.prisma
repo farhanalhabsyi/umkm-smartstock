@@ -90,23 +90,25 @@ model Product {
   satuan         String          @default("pcs") @db.VarChar(30)
   hargaBeli      Decimal         @db.Decimal(12, 2)
   hargaJual      Decimal         @db.Decimal(12, 2)
-  stok           Int             @default(0)
-  stokMinimum    Int             @default(5)
-  aktif          Boolean         @default(true)
-  businessId     Int?
-  business       Business?       @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  categoryId     Int
-  category       Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  supplierId     Int?
-  supplier       Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  stockMovements StockMovement[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  stok               Int             @default(0)
+  stokMinimum        Int             @default(5)
+  tanggalKedaluwarsa DateTime?
+  aktif              Boolean         @default(true)
+  businessId         Int?
+  business           Business?       @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  categoryId         Int
+  category           Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  supplierId         Int?
+  supplier           Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  stockMovements     StockMovement[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   @@unique([businessId, kode])
   @@index([nama])
   @@index([categoryId])
   @@index([supplierId])
+  @@index([tanggalKedaluwarsa])
   @@index([businessId])
 }
 

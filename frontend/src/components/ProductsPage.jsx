@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FormField, Pagination, inputClass } from "./ui.jsx";
-import { formatRupiah } from "../utils/exportReports.js";
+import { formatRupiah, getExpiryMeta } from "../utils/exportReports.js";
 import { useDebouncedValue } from "../utils/useDebouncedValue.js";
 
 const PAGE_SIZE = 15;
@@ -170,12 +170,19 @@ export default function ProductsPage({
     const minimum = Number(product.stokMinimum);
     const isEmpty = stok <= 0;
     const isLow = stok > 0 && stok <= minimum;
+    const expiry = getExpiryMeta(product.tanggalKedaluwarsa);
+    const isExpiring =
+      Boolean(expiry) &&
+      (expiry.status === "EXPIRED" ||
+        expiry.status === "CRITICAL" ||
+        expiry.status === "SOON");
 
     const matchesStock =
       stockFilter === "SEMUA" ||
       (stockFilter === "HABIS" && isEmpty) ||
       (stockFilter === "MENIPIS" && (isEmpty || isLow)) ||
-      (stockFilter === "AMAN" && stok > minimum);
+      (stockFilter === "AMAN" && stok > minimum) ||
+      (stockFilter === "EXPIRING" && isExpiring);
 
     const matchesCategory =
       selectedCategoryId === null ||
@@ -202,6 +209,13 @@ export default function ProductsPage({
         return Number(b.hargaJual) - Number(a.hargaJual);
       case "HARGA_ASC":
         return Number(a.hargaJual) - Number(b.hargaJual);
+      case "EXPIRY_ASC": {
+        const expA = getExpiryMeta(a.tanggalKedaluwarsa);
+        const expB = getExpiryMeta(b.tanggalKedaluwarsa);
+        const scoreA = expA ? expA.daysLeft : Number.MAX_SAFE_INTEGER;
+        const scoreB = expB ? expB.daysLeft : Number.MAX_SAFE_INTEGER;
+        return scoreA - scoreB || Number(b.id) - Number(a.id);
+      }
       default:
         return Number(b.id) - Number(a.id);
     }
@@ -265,6 +279,19 @@ export default function ProductsPage({
       id: "HABIS",
       label: "Habis",
       count: products.filter((p) => Number(p.stok) <= 0).length,
+    },
+    {
+      id: "EXPIRING",
+      label: "Exp ≤ 30 Hr",
+      count: products.filter((p) => {
+        const exp = getExpiryMeta(p.tanggalKedaluwarsa);
+        return (
+          exp &&
+          (exp.status === "EXPIRED" ||
+            exp.status === "CRITICAL" ||
+            exp.status === "SOON")
+        );
+      }).length,
     },
   ];
 
@@ -691,24 +718,32 @@ export default function ProductsPage({
               />
             </FormField>
 
-            <div className="sm:col-span-2">
-              <FormField label="Supplier (Opsional)">
-                <select
-                  name="supplierId"
-                  value={form.supplierId ?? ""}
-                  onChange={onFormChange}
-                  className={inputClass}
-                >
-                  <option value="">Tanpa supplier</option>
-                  {suppliers.map((supplier) => (
-                    <option key={supplier.id} value={supplier.id}>
-                      {supplier.nama}
-                      {supplier.telepon ? ` (${supplier.telepon})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-            </div>
+            <FormField label="Supplier (Opsional)">
+              <select
+                name="supplierId"
+                value={form.supplierId ?? ""}
+                onChange={onFormChange}
+                className={inputClass}
+              >
+                <option value="">Tanpa supplier</option>
+                {suppliers.map((supplier) => (
+                  <option key={supplier.id} value={supplier.id}>
+                    {supplier.nama}
+                    {supplier.telepon ? ` (${supplier.telepon})` : ""}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <FormField label="Tanggal Kedaluwarsa (Opsional)">
+              <input
+                name="tanggalKedaluwarsa"
+                type="date"
+                value={form.tanggalKedaluwarsa ?? ""}
+                onChange={onFormChange}
+                className={inputClass}
+              />
+            </FormField>
           </div>
 
           <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-white/[0.06] pt-4">
@@ -889,6 +924,7 @@ export default function ProductsPage({
                 <option value="NAMA_ASC">Nama: A – Z</option>
                 <option value="HARGA_DESC">Harga Jual: Tertinggi</option>
                 <option value="HARGA_ASC">Harga Jual: Terendah</option>
+                <option value="EXPIRY_ASC">Kedaluwarsa: Terdekat</option>
               </select>
             </div>
           </div>
@@ -939,6 +975,7 @@ export default function ProductsPage({
                       const minimum = Math.max(Number(product.stokMinimum), 1);
                       const isEmpty = stok <= 0;
                       const isLow = stok > 0 && stok <= Number(product.stokMinimum);
+                      const expiry = getExpiryMeta(product.tanggalKedaluwarsa);
                       const hargaBeli = Number(product.hargaBeli) || 0;
                       const hargaJual = Number(product.hargaJual) || 0;
                       const margin = hargaJual - hargaBeli;
@@ -1041,30 +1078,49 @@ export default function ProductsPage({
                           </td>
 
                           <td className="px-4 py-4">
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                isEmpty
-                                  ? "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/25"
-                                  : isLow
-                                  ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/25"
-                                  : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25"
-                              }`}
-                            >
+                            <div className="flex flex-col items-start gap-1.5">
                               <span
-                                className={`h-1.5 w-1.5 rounded-full ${
+                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
                                   isEmpty
-                                    ? "bg-rose-400"
+                                    ? "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/25"
                                     : isLow
-                                    ? "bg-amber-400"
-                                    : "bg-emerald-400"
+                                    ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/25"
+                                    : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25"
                                 }`}
-                              />
-                              {isEmpty
-                                ? "Stok Habis"
-                                : isLow
-                                ? "Stok Menipis"
-                                : "Stok Aman"}
-                            </span>
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    isEmpty
+                                      ? "bg-rose-400"
+                                      : isLow
+                                      ? "bg-amber-400"
+                                      : "bg-emerald-400"
+                                  }`}
+                                />
+                                {isEmpty
+                                  ? "Stok Habis"
+                                  : isLow
+                                  ? "Stok Menipis"
+                                  : "Stok Aman"}
+                              </span>
+
+                              {expiry && (
+                                <span
+                                  title={`Tanggal kedaluwarsa: ${expiry.shortDate}`}
+                                  className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                                    expiry.status === "EXPIRED"
+                                      ? "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30"
+                                      : expiry.status === "CRITICAL"
+                                      ? "bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30"
+                                      : expiry.status === "SOON"
+                                      ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
+                                      : "bg-white/[0.04] text-slate-400 ring-1 ring-white/[0.08]"
+                                  }`}
+                                >
+                                  {expiry.label}
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           <td className="px-4 py-4">

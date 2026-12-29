@@ -6,6 +6,74 @@ export function formatRupiah(value) {
   }).format(Number(value));
 }
 
+export function getExpiryMeta(dateInput) {
+  if (!dateInput) return null;
+
+  const raw = String(dateInput).trim();
+  if (!raw) return null;
+
+  let targetLocal;
+  const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  if (isoDateMatch) {
+    const [, y, m, d] = isoDateMatch.map(Number);
+    targetLocal = new Date(y, m - 1, d);
+  } else {
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return null;
+    targetLocal = new Date(
+      parsed.getFullYear(),
+      parsed.getMonth(),
+      parsed.getDate()
+    );
+  }
+
+  const now = new Date();
+  const todayLocal = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysLeft = Math.round(
+    (targetLocal.getTime() - todayLocal.getTime()) / (24 * 60 * 60 * 1000)
+  );
+
+  const shortDate = targetLocal.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  if (daysLeft < 0) {
+    return {
+      daysLeft,
+      status: "EXPIRED",
+      label: `Expired ${Math.abs(daysLeft)} hr lalu`,
+      shortDate,
+    };
+  }
+
+  if (daysLeft <= 7) {
+    return {
+      daysLeft,
+      status: "CRITICAL",
+      label: daysLeft === 0 ? "Exp Hari Ini" : `Exp ${daysLeft} hr lagi`,
+      shortDate,
+    };
+  }
+
+  if (daysLeft <= 30) {
+    return {
+      daysLeft,
+      status: "SOON",
+      label: `Exp ${daysLeft} hr lagi`,
+      shortDate,
+    };
+  }
+
+  return {
+    daysLeft,
+    status: "SAFE",
+    label: `Exp ${shortDate}`,
+    shortDate,
+  };
+}
+
 export const STOCK_REASON_LABELS = {
   PENJUALAN: "Penjualan",
   RESTOCK: "Restock",
@@ -176,25 +244,32 @@ export function exportProductsCSV(allProducts) {
     "Kode Produk",
     "Nama Produk",
     "Kategori",
+    "Supplier",
     "Harga Jual",
     "Stok",
     "Satuan",
     "Stok Minimum",
+    "Tanggal Kedaluwarsa",
     "Status Stok",
     "Status Produk",
   ];
 
-  const rows = allProducts.map((product) => [
-    product.kode,
-    product.nama,
-    product.category?.nama ?? "-",
-    product.hargaJual,
-    product.stok,
-    product.satuan,
-    product.stokMinimum,
-    product.stok <= product.stokMinimum ? "Stok Menipis" : "Stok Aman",
-    product.statusProduk,
-  ]);
+  const rows = allProducts.map((product) => {
+    const expiry = getExpiryMeta(product.tanggalKedaluwarsa);
+    return [
+      product.kode,
+      product.nama,
+      product.category?.nama ?? "-",
+      product.supplier?.nama ?? "-",
+      product.hargaJual,
+      product.stok,
+      product.satuan,
+      product.stokMinimum,
+      expiry ? expiry.shortDate : "-",
+      product.stok <= product.stokMinimum ? "Stok Menipis" : "Stok Aman",
+      product.statusProduk,
+    ];
+  });
 
   const csvContent = [
     headers.map(escapeCSV).join(";"),

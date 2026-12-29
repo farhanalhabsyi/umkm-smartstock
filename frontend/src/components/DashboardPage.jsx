@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   formatRupiah,
+  getExpiryMeta,
   summarizeRealizedFinancials,
 } from "../utils/exportReports.js";
 
@@ -205,6 +206,8 @@ export default function DashboardPage({
   onQuickRecordStock,
   onQuickExportExcel,
   onQuickRestock,
+  onQuickRecordExpired,
+  onViewExpiringProducts,
   onSelectCategory,
   onViewAllStockHistory,
 }) {
@@ -375,6 +378,27 @@ export default function DashboardPage({
       return ratioA - ratioB || Number(a.stok) - Number(b.stok);
     })
     .slice(0, 6);
+
+  const expiringProducts = products
+    .map((p) => ({ ...p, expiry: getExpiryMeta(p.tanggalKedaluwarsa) }))
+    .filter(
+      (p) =>
+        p.expiry &&
+        (p.expiry.status === "EXPIRED" ||
+          p.expiry.status === "CRITICAL" ||
+          p.expiry.status === "SOON")
+    )
+    .sort((a, b) => a.expiry.daysLeft - b.expiry.daysLeft);
+
+  const expiredCount = expiringProducts.filter(
+    (p) => p.expiry.status === "EXPIRED"
+  ).length;
+  const criticalExpiryCount = expiringProducts.filter(
+    (p) => p.expiry.status === "CRITICAL"
+  ).length;
+  const soonExpiryCount = expiringProducts.filter(
+    (p) => p.expiry.status === "SOON"
+  ).length;
 
   // Donut gauge SVG calculations
   const gaugeRadius = 64;
@@ -1262,6 +1286,113 @@ export default function DashboardPage({
           )}
         </section>
       </div>
+
+      {/* Expiry Alert Center (H-30 / H-7 / Expired) */}
+      {!loading && expiringProducts.length > 0 && (
+        <section className="relative overflow-hidden rounded-2xl border border-rose-500/25 bg-linear-to-b from-[#1A1C33]/95 to-[#11192D]/95 p-5 shadow-xl shadow-black/20 sm:p-6">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-linear-to-r from-rose-500 via-amber-400 to-transparent" />
+
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-white">
+                Peringatan Kedaluwarsa (H-30 &amp; H-7)
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Prioritaskan penjualan atau catat pemusnahan barang yang mendekati / melewati tanggal kedaluwarsa
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {expiredCount > 0 && (
+                <span className="rounded-full bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-300 ring-1 ring-rose-500/30 tabular-nums">
+                  {expiredCount} Expired
+                </span>
+              )}
+              {criticalExpiryCount > 0 && (
+                <span className="rounded-full bg-orange-500/15 px-2.5 py-1 text-xs font-bold text-orange-300 ring-1 ring-orange-500/30 tabular-nums">
+                  {criticalExpiryCount} H-7
+                </span>
+              )}
+              {soonExpiryCount > 0 && (
+                <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-300 ring-1 ring-amber-500/30 tabular-nums">
+                  {soonExpiryCount} H-30
+                </span>
+              )}
+              {onViewExpiringProducts && (
+                <button
+                  type="button"
+                  onClick={onViewExpiringProducts}
+                  className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-blue-400/40 hover:text-white"
+                >
+                  Lihat di Produk →
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {expiringProducts.slice(0, 6).map((product) => {
+              const isExpired = product.expiry.status === "EXPIRED";
+              const isCritical = product.expiry.status === "CRITICAL";
+              const pillClass = isExpired
+                ? "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30"
+                : isCritical
+                ? "bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30"
+                : "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30";
+
+              return (
+                <div
+                  key={product.id}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0B1120]/70 p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">
+                        {product.nama}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-400 tabular-nums">
+                        {product.kode} · Stok{" "}
+                        <span className="font-semibold text-slate-200">
+                          {product.stok} {product.satuan}
+                        </span>
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${pillClass}`}
+                    >
+                      {product.expiry.label}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-xs">
+                    <span className="text-slate-400 tabular-nums">
+                      Tgl Exp: {product.expiry.shortDate}
+                    </span>
+
+                    {isExpired && Number(product.stok) > 0 && onQuickRecordExpired ? (
+                      <button
+                        type="button"
+                        onClick={() => onQuickRecordExpired(product)}
+                        className="rounded-lg bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-300 ring-1 ring-rose-500/30 transition hover:bg-rose-500 hover:text-white"
+                      >
+                        Catat Rusak/Exp
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onViewExpiringProducts}
+                        className="font-semibold text-blue-300 hover:text-blue-200"
+                      >
+                        Cek Katalog →
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

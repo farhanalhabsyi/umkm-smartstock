@@ -30,6 +30,7 @@ const initialForm = {
   hargaJual: "",
   stok: "0",
   stokMinimum: "5",
+  tanggalKedaluwarsa: "",
   categoryId: "",
   supplierId: "",
 };
@@ -818,6 +819,9 @@ function App() {
       hargaJual: String(product.hargaJual ?? ""),
       stok: String(product.stok ?? 0),
       stokMinimum: String(product.stokMinimum ?? 5),
+      tanggalKedaluwarsa: product.tanggalKedaluwarsa
+        ? String(product.tanggalKedaluwarsa).slice(0, 10)
+        : "",
       categoryId: String(product.categoryId ?? ""),
       supplierId:
         product.supplierId != null ? String(product.supplierId) : "",
@@ -938,6 +942,9 @@ function App() {
             hargaJual: Number(form.hargaJual),
             stok: Number(form.stok),
             stokMinimum: Number(form.stokMinimum),
+            tanggalKedaluwarsa: form.tanggalKedaluwarsa
+              ? form.tanggalKedaluwarsa
+              : null,
             categoryId: Number(form.categoryId),
             supplierId: form.supplierId ? Number(form.supplierId) : null,
           }),
@@ -1198,6 +1205,22 @@ function App() {
                   catatan: "Restock stok menipis",
                 });
                 setActivePage("stock");
+              }}
+              onQuickRecordExpired={(product) => {
+                setError("");
+                setSuccess("");
+                setStockForm({
+                  productId: String(product.id),
+                  jenis: "KELUAR",
+                  alasan: "RUSAK",
+                  jumlah: String(Math.max(1, Number(product.stok) || 1)),
+                  catatan: "Penghapusan stok kedaluwarsa",
+                });
+                setActivePage("stock");
+              }}
+              onViewExpiringProducts={() => {
+                setStockFilter("EXPIRING");
+                setActivePage("products");
               }}
               onSelectCategory={(categoryId) => {
                 setSelectedCategoryId(categoryId);
