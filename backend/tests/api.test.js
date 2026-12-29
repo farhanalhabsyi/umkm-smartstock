@@ -4,6 +4,11 @@ const http = require("node:http");
 
 const app = require("../server");
 const { generateOtp, hashOtp, verifyOtp } = require("../lib/otp");
+const {
+  deriveCategoryPrefix,
+  formatProductCode,
+  getNextNumberForPrefix,
+} = require("../lib/productCode");
 
 let server;
 let baseUrl;
@@ -92,4 +97,25 @@ test("POST /api/auth/reset-password validates OTP format with HTTP 422 envelope"
   const body = await res.json();
   assert.equal(body.status, "error");
   assert.equal(body.data, null);
+});
+
+test("Category product code prefix generator produces expected prefixes and sequence", () => {
+  assert.equal(deriveCategoryPrefix("Makanan"), "MKN");
+  assert.equal(deriveCategoryPrefix("Minuman"), "MNM");
+  assert.equal(deriveCategoryPrefix("Sembako"), "SMB");
+  assert.equal(deriveCategoryPrefix("Makanan Ringan"), "MKR");
+  assert.equal(deriveCategoryPrefix("Kebutuhan Rumah Tangga"), "KRT");
+  assert.equal(deriveCategoryPrefix("Perawatan Tubuh"), "PRW");
+  assert.equal(deriveCategoryPrefix("Sabun Cuci"), "SBC");
+  assert.equal(deriveCategoryPrefix("Deterjen"), "DTR");
+  assert.equal(deriveCategoryPrefix(""), "PRD");
+
+  assert.equal(
+    formatProductCode(getNextNumberForPrefix(["PRD-001", "MKN-001", "MKN-002"], "MKN"), "MKN"),
+    "MKN-003"
+  );
+  assert.equal(
+    formatProductCode(getNextNumberForPrefix(["MKN-001", "MKN-002"], "MNM"), "MNM"),
+    "MNM-001"
+  );
 });

@@ -16,6 +16,7 @@ import {
   exportStockCSV,
   exportStockExcel,
 } from "./utils/exportReports.js";
+import { computeLocalNextProductCode } from "./utils/productCode.js";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 const AUTH_STORAGE_KEY = "smartstock_auth";
@@ -52,20 +53,6 @@ function unwrapArray(payload) {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.data)) return payload.data;
   return [];
-}
-
-function computeLocalNextProductCode(productList) {
-  let maxNum = 0;
-  for (const item of productList) {
-    const match = /^PRD-(\d+)$/i.exec(String(item.kode || "").trim());
-    if (match) {
-      const parsed = Number.parseInt(match[1], 10);
-      if (Number.isSafeInteger(parsed) && parsed > maxNum) {
-        maxNum = parsed;
-      }
-    }
-  }
-  return `PRD-${String(maxNum + 1).padStart(3, "0")}`;
 }
 
 function loadSavedAuth() {
@@ -114,6 +101,8 @@ function App() {
     }
   });
   const fetchSeqRef = useRef(0);
+  const lastAutoCodeRef = useRef("");
+  const codeRequestSeqRef = useRef(0);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -820,6 +809,7 @@ function App() {
 
   function handleEditProduct(product) {
     setEditingId(product.id);
+    lastAutoCodeRef.current = "";
     setForm({
       kode: product.kode ?? "",
       nama: product.nama ?? "",
@@ -837,9 +827,16 @@ function App() {
     setShowForm(true);
   }
 
-  async function fetchNextProductCode() {
+  async function fetchNextProductCode(categoryIdValue = "") {
+    const matchedCategory = categoryIdValue
+      ? categories.find((c) => Number(c.id) === Number(categoryIdValue))
+      : null;
+
     try {
-      const response = await apiFetch(`${API_URL}/products/next-code`);
+      const query = categoryIdValue
+        ? `?categoryId=${encodeURIComponent(categoryIdValue)}`
+        : "";
+      const response = await apiFetch(`${API_URL}/products/next-code${query}`);
       if (response.ok) {
         const json = await response.json();
         const kode = json?.data?.kode ?? json?.kode;
@@ -850,28 +847,56 @@ function App() {
     } catch {
       // fallback ke perhitungan lokal
     }
-    return computeLocalNextProductCode(products);
+    return computeLocalNextProductCode(products, matchedCategory?.nama || "");
+  }
+
+  async function applyAutoCodeForCategory(categoryIdValue = "", force = false) {
+    const reqId = ++codeRequestSeqRef.current;
+    const matchedCategory = categoryIdValue
+      ? categories.find((c) => Number(c.id) === Number(categoryIdValue))
+      : null;
+    const optimisticCode = computeLocalNextProductCode(
+      products,
+      matchedCategory?.nama || ""
+    );
+
+    setForm((prev) => {
+      const shouldReplace =
+        force ||
+        prev.kode === "" ||
+        prev.kode === lastAutoCodeRef.current;
+      if (!shouldReplace) return prev;
+      lastAutoCodeRef.current = optimisticCode;
+      return { ...prev, kode: optimisticCode };
+    });
+
+    const serverCode = await fetchNextProductCode(categoryIdValue);
+    if (reqId !== codeRequestSeqRef.current) return;
+
+    setForm((prev) => {
+      const shouldReplace =
+        force ||
+        prev.kode === optimisticCode ||
+        prev.kode === lastAutoCodeRef.current ||
+        prev.kode === "";
+      if (!shouldReplace) return prev;
+      lastAutoCodeRef.current = serverCode;
+      return { ...prev, kode: serverCode };
+    });
   }
 
   async function openNewProductForm() {
     setError("");
     setSuccess("");
     setEditingId(null);
-    const optimisticCode = computeLocalNextProductCode(products);
-    setForm({ ...initialForm, kode: optimisticCode });
+    lastAutoCodeRef.current = "";
+    setForm({ ...initialForm });
     setShowForm(true);
-
-    const serverCode = await fetchNextProductCode();
-    setForm((prev) =>
-      prev.kode === optimisticCode || prev.kode === ""
-        ? { ...prev, kode: serverCode }
-        : prev
-    );
+    await applyAutoCodeForCategory("", true);
   }
 
   async function handleAutoGenerateCode() {
-    const nextCode = await fetchNextProductCode();
-    setForm((prev) => ({ ...prev, kode: nextCode }));
+    await applyAutoCodeForCategory(form.categoryId, true);
   }
 
   async function handleSubmitProduct(event) {
@@ -1253,6 +1278,9 @@ function App() {
               onFormChange={(event) => {
                 const { name, value } = event.target;
                 setForm((prev) => ({ ...prev, [name]: value }));
+                if (name === "categoryId" && editingId === null) {
+                  applyAutoCodeForCategory(value, false);
+                }
               }}
               onFormSubmit={handleSubmitProduct}
               onFormCancel={() => {

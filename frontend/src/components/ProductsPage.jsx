@@ -576,7 +576,7 @@ export default function ProductsPage({
                 name="kode"
                 value={form.kode}
                 onChange={onFormChange}
-                placeholder="Otomatis (mis. PRD-001)"
+                placeholder="Otomatis sesuai kategori (mis. MKN-001, MNM-001)"
                 maxLength={50}
                 required={editingId !== null}
                 className={`${inputClass} font-mono`}
@@ -584,7 +584,7 @@ export default function ProductsPage({
 
               {editingId === null && (
                 <p className="mt-1.5 text-[11px] text-slate-500">
-                  Terisi otomatis (PRD-001, dst.) — boleh diubah manual atau dikosongkan.
+                  Otomatis mengikuti kategori (mis. Makanan → MKN-001, Minuman → MNM-001) — boleh diubah manual atau scan barcode.
                 </p>
               )}
             </div>

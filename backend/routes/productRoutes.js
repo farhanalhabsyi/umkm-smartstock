@@ -2,31 +2,24 @@
 const express = require("express");
 const prisma = require("../lib/prisma");
 const authMiddleware = require("../middleware/authMiddleware");
+const {
+  deriveCategoryPrefix,
+  formatProductCode,
+  getNextNumberForPrefix,
+} = require("../lib/productCode");
 
 const router = express.Router();
 
-function formatProductCode(number) {
-  return `PRD-${String(number).padStart(3, "0")}`;
-}
-
-async function getNextProductNumber(client, businessId) {
+async function getNextProductNumber(client, businessId, prefix = "PRD") {
   const existingProducts = await client.product.findMany({
     where: { businessId },
     select: { kode: true },
   });
 
-  let maxNum = 0;
-  for (const item of existingProducts) {
-    const match = /^PRD-(\d+)$/i.exec(String(item.kode || "").trim());
-    if (match) {
-      const parsed = Number.parseInt(match[1], 10);
-      if (Number.isSafeInteger(parsed) && parsed > maxNum) {
-        maxNum = parsed;
-      }
-    }
-  }
-
-  return maxNum + 1;
+  return getNextNumberForPrefix(
+    existingProducts.map((item) => item.kode),
+    prefix
+  );
 }
 
 const productInclude = {
@@ -43,11 +36,45 @@ const productInclude = {
 // Semua endpoint produk wajib menggunakan autentikasi
 router.use(authMiddleware);
 
-// GET: pratinjau kode produk otomatis berikutnya (PRD-001, dst.)
+// GET: pratinjau kode produk otomatis berikutnya (MKN-001, MNM-001, PRD-001, dst.)
 router.get("/next-code", async (req, res) => {
   try {
-    const nextNumber = await getNextProductNumber(prisma, req.user.businessId);
-    return res.json({ kode: formatProductCode(nextNumber) });
+    let prefix = "PRD";
+
+    if (req.query.categoryId !== undefined && req.query.categoryId !== "") {
+      const categoryIdNum = Number(req.query.categoryId);
+      if (!Number.isInteger(categoryIdNum) || categoryIdNum <= 0) {
+        return res.status(422).json({
+          message: "ID kategori tidak valid.",
+        });
+      }
+
+      const category = await prisma.category.findFirst({
+        where: {
+          id: categoryIdNum,
+          businessId: req.user.businessId,
+        },
+        select: { nama: true },
+      });
+
+      if (!category) {
+        return res.status(404).json({
+          message: "Kategori tidak ditemukan dalam bisnis Anda.",
+        });
+      }
+
+      prefix = deriveCategoryPrefix(category.nama);
+    }
+
+    const nextNumber = await getNextProductNumber(
+      prisma,
+      req.user.businessId,
+      prefix
+    );
+    return res.json({
+      kode: formatProductCode(nextNumber, prefix),
+      prefix,
+    });
   } catch (error) {
     console.error("Get next product code error:", error);
     return res.status(500).json({
@@ -170,7 +197,7 @@ router.post("/", async (req, res) => {
         id: categoryIdNum,
         businessId: req.user.businessId,
       },
-      select: { id: true },
+      select: { id: true, nama: true },
     });
 
     if (!category) {
@@ -224,11 +251,16 @@ router.post("/", async (req, res) => {
         include: productInclude,
       });
     } else {
-      let nextNum = await getNextProductNumber(prisma, req.user.businessId);
+      const prefix = deriveCategoryPrefix(category.nama);
+      let nextNum = await getNextProductNumber(
+        prisma,
+        req.user.businessId,
+        prefix
+      );
       for (let attempt = 0; attempt < 5; attempt++) {
         try {
           product = await prisma.product.create({
-            data: { ...baseData, kode: formatProductCode(nextNum) },
+            data: { ...baseData, kode: formatProductCode(nextNum, prefix) },
             include: productInclude,
           });
           break;
