@@ -24,6 +24,15 @@ function NavIcon({ id, className = "h-4 w-4" }) {
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
         </svg>
       );
+    case "suppliers":
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="1" y="3" width="15" height="13" rx="1.5" />
+          <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+          <circle cx="5.5" cy="18.5" r="2.5" />
+          <circle cx="18.5" cy="18.5" r="2.5" />
+        </svg>
+      );
     case "stock":
       return (
         <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -99,6 +108,7 @@ const MENU_ITEMS = [
   { id: "dashboard", label: "Dashboard" },
   { id: "products", label: "Produk" },
   { id: "categories", label: "Kategori" },
+  { id: "suppliers", label: "Supplier" },
   { id: "stock", label: "Riwayat Stok" },
   { id: "reports", label: "Laporan" },
   { id: "settings", label: "Pengaturan" },
@@ -108,6 +118,7 @@ const PAGE_META = {
   dashboard: { breadcrumb: "Overview", title: "Dashboard" },
   products: { breadcrumb: "Produk", title: "Produk" },
   categories: { breadcrumb: "Kategori", title: "Kategori" },
+  suppliers: { breadcrumb: "Supplier", title: "Manajemen Supplier" },
   stock: { breadcrumb: "Riwayat Stok", title: "Riwayat Pergerakan Stok" },
   reports: { breadcrumb: "Laporan", title: "Laporan & Analitik" },
   settings: { breadcrumb: "Pengaturan", title: "Pengaturan Akun & Usaha" },

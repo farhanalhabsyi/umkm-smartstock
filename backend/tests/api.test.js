@@ -49,6 +49,7 @@ test("Protected endpoints reject unauthenticated requests with 401 envelope", as
     "/api/products",
     "/api/products/next-code",
     "/api/categories",
+    "/api/suppliers",
     "/api/stock",
     "/api/auth/profile",
   ];

@@ -302,7 +302,9 @@ html[data-theme="light"] button[class^="bg-blue-500/"]:hover {
 }
 
 html[data-theme="light"] button[class*=" bg-emerald-500/"]:hover,
-html[data-theme="light"] button[class^="bg-emerald-500/"]:hover {
+html[data-theme="light"] button[class^="bg-emerald-500/"]:hover,
+html[data-theme="light"] a[class*=" bg-emerald-500/"]:hover,
+html[data-theme="light"] a[class^="bg-emerald-500/"]:hover {
   background-color: #d1fae5 !important;
   color: #065f46 !important;
 }

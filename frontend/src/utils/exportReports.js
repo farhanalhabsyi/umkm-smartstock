@@ -6,6 +6,50 @@ export function formatRupiah(value) {
   }).format(Number(value));
 }
 
+export function normalizeWhatsAppPhone(phone) {
+  if (!phone) return null;
+  let digits = String(phone).replace(/\D/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("0")) {
+    digits = `62${digits.slice(1)}`;
+  } else if (digits.startsWith("8")) {
+    digits = `62${digits}`;
+  }
+  return digits.length >= 9 ? digits : null;
+}
+
+export function buildWhatsAppUrl(phone, message = "") {
+  const digits = normalizeWhatsAppPhone(phone);
+  const query = message ? `?text=${encodeURIComponent(message)}` : "";
+  return digits ? `https://wa.me/${digits}${query}` : `https://wa.me/${query}`;
+}
+
+export function buildRestockWhatsAppMessage({
+  businessName,
+  supplierName,
+  items,
+  totalCost,
+}) {
+  const toko = businessName?.trim() || "Toko Kami";
+  const greeting = supplierName
+    ? `Halo ${supplierName}, kami dari *${toko}* ingin memesan restock barang berikut:`
+    : `Daftar Belanja Restock *${toko}*:`;
+
+  const lines = items.map(
+    (item, idx) =>
+      `${idx + 1}. ${item.nama} (${item.kode}) — *${item.suggestedQty} ${item.satuan}* (est. ${formatRupiah(item.estimatedCost)})`
+  );
+
+  return [
+    greeting,
+    "",
+    ...lines,
+    "",
+    `Total estimasi: *${formatRupiah(totalCost)}*`,
+    "Mohon konfirmasi ketersediaan & total harga ya. Terima kasih!",
+  ].join("\n");
+}
+
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

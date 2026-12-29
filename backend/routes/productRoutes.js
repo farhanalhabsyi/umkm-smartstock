@@ -29,6 +29,17 @@ async function getNextProductNumber(client, businessId) {
   return maxNum + 1;
 }
 
+const productInclude = {
+  category: true,
+  supplier: {
+    select: {
+      id: true,
+      nama: true,
+      telepon: true,
+    },
+  },
+};
+
 // Semua endpoint produk wajib menggunakan autentikasi
 router.use(authMiddleware);
 
@@ -53,7 +64,7 @@ router.get("/", async (req, res) => {
         businessId: req.user.businessId,
         aktif: true,
       },
-      include: { category: true },
+      include: productInclude,
       orderBy: { id: "desc" },
     });
 
@@ -78,6 +89,7 @@ router.post("/", async (req, res) => {
       stok,
       stokMinimum,
       categoryId,
+      supplierId,
     } = req.body;
 
     if (
@@ -167,6 +179,32 @@ router.post("/", async (req, res) => {
       });
     }
 
+    let resolvedSupplierId = null;
+    if (supplierId !== undefined && supplierId !== null && supplierId !== "") {
+      const supplierIdNum = Number(supplierId);
+      if (!Number.isInteger(supplierIdNum) || supplierIdNum <= 0) {
+        return res.status(422).json({
+          message: "Supplier tidak valid.",
+        });
+      }
+
+      const supplier = await prisma.supplier.findFirst({
+        where: {
+          id: supplierIdNum,
+          businessId: req.user.businessId,
+        },
+        select: { id: true },
+      });
+
+      if (!supplier) {
+        return res.status(422).json({
+          message: "Supplier tidak ditemukan dalam bisnis Anda.",
+        });
+      }
+
+      resolvedSupplierId = supplier.id;
+    }
+
     const baseData = {
       nama: nama.trim(),
       satuan: satuan?.trim() || "pcs",
@@ -175,6 +213,7 @@ router.post("/", async (req, res) => {
       stok: stokNum,
       stokMinimum: stokMinimumNum,
       categoryId: category.id,
+      supplierId: resolvedSupplierId,
       businessId: req.user.businessId,
     };
 
@@ -182,7 +221,7 @@ router.post("/", async (req, res) => {
     if (manualCode) {
       product = await prisma.product.create({
         data: { ...baseData, kode: manualCode },
-        include: { category: true },
+        include: productInclude,
       });
     } else {
       let nextNum = await getNextProductNumber(prisma, req.user.businessId);
@@ -190,7 +229,7 @@ router.post("/", async (req, res) => {
         try {
           product = await prisma.product.create({
             data: { ...baseData, kode: formatProductCode(nextNum) },
-            include: { category: true },
+            include: productInclude,
           });
           break;
         } catch (createErr) {
@@ -248,6 +287,7 @@ router.put("/:id", async (req, res) => {
       stok,
       stokMinimum,
       categoryId,
+      supplierId,
     } = req.body;
 
     const data = {};
@@ -333,6 +373,36 @@ router.put("/:id", async (req, res) => {
       data.categoryId = category.id;
     }
 
+    if (supplierId !== undefined) {
+      if (supplierId === null || supplierId === "") {
+        data.supplierId = null;
+      } else {
+        const value = Number(supplierId);
+
+        if (!Number.isInteger(value) || value <= 0) {
+          return res.status(422).json({
+            message: "Supplier tidak valid.",
+          });
+        }
+
+        const supplier = await prisma.supplier.findFirst({
+          where: {
+            id: value,
+            businessId: req.user.businessId,
+          },
+          select: { id: true },
+        });
+
+        if (!supplier) {
+          return res.status(422).json({
+            message: "Supplier tidak ditemukan dalam bisnis Anda.",
+          });
+        }
+
+        data.supplierId = supplier.id;
+      }
+    }
+
     const product = await prisma.$transaction(async (tx) => {
       const existing = await tx.product.findFirst({
         where: {
@@ -352,7 +422,7 @@ router.put("/:id", async (req, res) => {
       const updated = await tx.product.update({
         where: { id: existing.id },
         data,
-        include: { category: true },
+        include: productInclude,
       });
 
       if (data.stok !== undefined && data.stok !== existing.stok) {
@@ -403,7 +473,7 @@ router.get("/archived", async (req, res) => {
         businessId: req.user.businessId,
         aktif: false,
       },
-      include: { category: true },
+      include: productInclude,
       orderBy: { id: "desc" },
     });
 
@@ -448,7 +518,7 @@ router.patch("/:id/restore", async (req, res) => {
         id,
         businessId: req.user.businessId,
       },
-      include: { category: true },
+      include: productInclude,
     });
 
     return res.json({

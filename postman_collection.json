@@ -8,7 +8,7 @@
   "variable": [
     {
       "key": "base_url",
-      "value": "https://umkm-smartstock.vercel.app",
+      "value": "https://umkm-smartstock-api.vercel.app",
       "type": "string"
     },
     {
@@ -18,6 +18,11 @@
     },
     {
       "key": "category_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "supplier_id",
       "value": "1",
       "type": "string"
     },
@@ -577,6 +582,89 @@
               "raw": "{{base_url}}/api/stock",
               "host": ["{{base_url}}"],
               "path": ["api", "stock"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Manajemen Supplier",
+      "item": [
+        {
+          "name": "Get Daftar Supplier",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/suppliers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers"]
+            }
+          }
+        },
+        {
+          "name": "Tambah Supplier Baru",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Distributor Sembako Jaya\",\n  \"telepon\": \"081234567890\",\n  \"alamat\": \"Jl. Pasar Induk No. 12\",\n  \"catatan\": \"Kirim Senin & Kamis\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/suppliers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers"]
+            }
+          }
+        },
+        {
+          "name": "Update Supplier",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Distributor Sembako Jaya Utama\",\n  \"telepon\": \"081234567890\",\n  \"alamat\": \"Jl. Pasar Induk No. 12\",\n  \"catatan\": \"Kirim Senin, Rabu & Jumat\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "{{supplier_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus Supplier",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/api/suppliers/{{supplier_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "suppliers", "{{supplier_id}}"]
             }
           }
         }

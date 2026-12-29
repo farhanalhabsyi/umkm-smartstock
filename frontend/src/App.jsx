@@ -4,6 +4,7 @@ import { MobileNav, Sidebar, TopHeader } from "./components/Sidebar.jsx";
 import DashboardPage from "./components/DashboardPage.jsx";
 import ProductsPage from "./components/ProductsPage.jsx";
 import CategoriesPage from "./components/CategoriesPage.jsx";
+import SuppliersPage from "./components/SuppliersPage.jsx";
 import StockHistoryPage from "./components/StockHistoryPage.jsx";
 import ReportsPage from "./components/ReportsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
@@ -28,6 +29,14 @@ const initialForm = {
   stok: "0",
   stokMinimum: "5",
   categoryId: "",
+  supplierId: "",
+};
+
+const initialSupplierForm = {
+  nama: "",
+  telepon: "",
+  alamat: "",
+  catatan: "",
 };
 
 const initialStockForm = {
@@ -120,9 +129,15 @@ function App() {
   const [activePage, setActivePage] = useState("dashboard");
   const [products, setProducts] = useState([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+  const [selectedSupplierId, setSelectedSupplierId] = useState(null);
   const [archivedProducts, setArchivedProducts] = useState([]);
   const [showArchived, setShowArchived] = useState(false);
   const [categories, setCategories] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [showSupplierForm, setShowSupplierForm] = useState(false);
+  const [editingSupplierId, setEditingSupplierId] = useState(null);
+  const [supplierForm, setSupplierForm] = useState(initialSupplierForm);
+  const [supplierSaving, setSupplierSaving] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [categorySaving, setCategorySaving] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState(null);
@@ -190,9 +205,14 @@ function App() {
     fetchSeqRef.current += 1;
     setProducts([]);
     setCategories([]);
+    setSuppliers([]);
     setArchivedProducts([]);
     setStockMovements([]);
     setSelectedCategoryId(null);
+    setSelectedSupplierId(null);
+    setShowSupplierForm(false);
+    setEditingSupplierId(null);
+    setSupplierForm(initialSupplierForm);
     setNewCategoryName("");
     setSearchTerm("");
     setStockFilter("SEMUA");
@@ -280,29 +300,38 @@ function App() {
       setLoading(true);
       setError("");
 
-      const [productResponse, categoryResponse, stockResponse] =
+      const [productResponse, categoryResponse, supplierResponse, stockResponse] =
         await Promise.all([
           apiFetch(`${API_URL}/products`),
           apiFetch(`${API_URL}/categories`),
+          apiFetch(`${API_URL}/suppliers`),
           apiFetch(`${API_URL}/stock`),
         ]);
 
       if (requestId !== fetchSeqRef.current) return;
 
-      if (!productResponse.ok || !categoryResponse.ok || !stockResponse.ok) {
+      if (
+        !productResponse.ok ||
+        !categoryResponse.ok ||
+        !supplierResponse.ok ||
+        !stockResponse.ok
+      ) {
         throw new Error("Gagal mengambil data dari server.");
       }
 
-      const [productData, categoryData, stockData] = await Promise.all([
-        productResponse.json(),
-        categoryResponse.json(),
-        stockResponse.json(),
-      ]);
+      const [productData, categoryData, supplierData, stockData] =
+        await Promise.all([
+          productResponse.json(),
+          categoryResponse.json(),
+          supplierResponse.json(),
+          stockResponse.json(),
+        ]);
 
       if (requestId !== fetchSeqRef.current) return;
 
       setProducts(unwrapArray(productData));
       setCategories(unwrapArray(categoryData));
+      setSuppliers(unwrapArray(supplierData));
       setStockMovements(unwrapArray(stockData));
 
       apiFetch(`${API_URL}/auth/profile`)
@@ -470,6 +499,116 @@ function App() {
     });
   }
 
+  function handleEditSupplier(supplier) {
+    setEditingSupplierId(supplier.id);
+    setSupplierForm({
+      nama: supplier.nama ?? "",
+      telepon: supplier.telepon ?? "",
+      alamat: supplier.alamat ?? "",
+      catatan: supplier.catatan ?? "",
+    });
+    setError("");
+    setSuccess("");
+    setShowSupplierForm(true);
+  }
+
+  async function handleSubmitSupplier(event) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+
+    const payload = {
+      nama: supplierForm.nama.trim(),
+      telepon: supplierForm.telepon.trim(),
+      alamat: supplierForm.alamat.trim(),
+      catatan: supplierForm.catatan.trim(),
+    };
+
+    if (!payload.nama) {
+      setError("Nama supplier wajib diisi.");
+      return;
+    }
+
+    try {
+      setSupplierSaving(true);
+      const wasEditing = editingSupplierId !== null;
+      const response = await apiFetch(
+        wasEditing
+          ? `${API_URL}/suppliers/${editingSupplierId}`
+          : `${API_URL}/suppliers`,
+        {
+          method: wasEditing ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.message || "Gagal menyimpan supplier.");
+      }
+
+      setSupplierForm(initialSupplierForm);
+      setEditingSupplierId(null);
+      setShowSupplierForm(false);
+      setSuccess(
+        result.message ||
+          (wasEditing
+            ? "Supplier berhasil diperbarui."
+            : "Supplier berhasil ditambahkan.")
+      );
+      await fetchData();
+    } catch (err) {
+      setError(err.message || "Gagal menyimpan supplier.");
+    } finally {
+      setSupplierSaving(false);
+    }
+  }
+
+  function handleDeleteSupplier(supplier) {
+    const linkedCount = Number(supplier.totalProduk ?? supplier._count?.products ?? 0);
+    const extraWarning =
+      linkedCount > 0
+        ? `\n\nSupplier ini terhubung ke ${linkedCount} produk. Relasi supplier pada produk tersebut akan dikosongkan dan data produk tetap aman.`
+        : "";
+
+    openConfirm({
+      title: "Hapus Supplier",
+      message: `Yakin ingin menghapus supplier "${supplier.nama}"?${extraWarning}`,
+      confirmLabel: "Ya, Hapus",
+      tone: "danger",
+      onConfirm: async () => {
+        closeConfirm();
+        try {
+          setError("");
+          setSuccess("");
+
+          const response = await apiFetch(
+            `${API_URL}/suppliers/${supplier.id}`,
+            { method: "DELETE" }
+          );
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.message || "Gagal menghapus supplier.");
+          }
+
+          if (Number(selectedSupplierId) === Number(supplier.id)) {
+            setSelectedSupplierId(null);
+          }
+          if (Number(editingSupplierId) === Number(supplier.id)) {
+            setEditingSupplierId(null);
+            setSupplierForm(initialSupplierForm);
+            setShowSupplierForm(false);
+          }
+
+          setSuccess(result.message || "Supplier berhasil dihapus.");
+          await fetchData();
+        } catch (err) {
+          setError(err.message || "Gagal menghapus supplier.");
+        }
+      },
+    });
+  }
+
   async function handleUpdateProfile(event) {
     event.preventDefault();
     setError("");
@@ -609,6 +748,8 @@ function App() {
       stok: String(product.stok ?? 0),
       stokMinimum: String(product.stokMinimum ?? 5),
       categoryId: String(product.categoryId ?? ""),
+      supplierId:
+        product.supplierId != null ? String(product.supplierId) : "",
     });
     setError("");
     setSuccess("");
@@ -692,6 +833,7 @@ function App() {
             stok: Number(form.stok),
             stokMinimum: Number(form.stokMinimum),
             categoryId: Number(form.categoryId),
+            supplierId: form.supplierId ? Number(form.supplierId) : null,
           }),
         }
       );
@@ -962,6 +1104,7 @@ function App() {
             <ProductsPage
               products={products}
               categories={categories}
+              suppliers={suppliers}
               archivedProducts={archivedProducts}
               loading={loading}
               saving={saving}
@@ -972,10 +1115,13 @@ function App() {
               searchTerm={searchTerm}
               stockFilter={stockFilter}
               selectedCategoryId={selectedCategoryId}
+              selectedSupplierId={selectedSupplierId}
               onSearchChange={setSearchTerm}
               onStockFilterChange={setStockFilter}
               onSelectCategoryFilter={setSelectedCategoryId}
               onClearCategoryFilter={() => setSelectedCategoryId(null)}
+              onSelectSupplierFilter={setSelectedSupplierId}
+              onClearSupplierFilter={() => setSelectedSupplierId(null)}
               onQuickRestock={(product) => {
                 setError("");
                 setSuccess("");
@@ -1056,6 +1202,49 @@ function App() {
             />
           )}
 
+          {activePage === "suppliers" && (
+            <SuppliersPage
+              businessName={auth?.business?.nama}
+              suppliers={suppliers}
+              products={products}
+              loading={loading}
+              showForm={showSupplierForm}
+              editingId={editingSupplierId}
+              form={supplierForm}
+              saving={supplierSaving}
+              onToggleForm={() => {
+                setError("");
+                setSuccess("");
+                if (showSupplierForm) {
+                  setEditingSupplierId(null);
+                  setSupplierForm(initialSupplierForm);
+                  setShowSupplierForm(false);
+                } else {
+                  setEditingSupplierId(null);
+                  setSupplierForm(initialSupplierForm);
+                  setShowSupplierForm(true);
+                }
+              }}
+              onFormChange={(event) => {
+                const { name, value } = event.target;
+                setSupplierForm((prev) => ({ ...prev, [name]: value }));
+              }}
+              onFormSubmit={handleSubmitSupplier}
+              onFormCancel={() => {
+                setShowSupplierForm(false);
+                setEditingSupplierId(null);
+                setSupplierForm(initialSupplierForm);
+                setError("");
+              }}
+              onEdit={handleEditSupplier}
+              onDelete={handleDeleteSupplier}
+              onSelectSupplierProducts={(supplierId) => {
+                setSelectedSupplierId(supplierId);
+                setActivePage("products");
+              }}
+            />
+          )}
+
           {activePage === "stock" && (
             <StockHistoryPage
               businessName={auth?.business?.nama}
@@ -1093,6 +1282,7 @@ function App() {
               businessName={auth?.business?.nama}
               products={products}
               categories={categories}
+              suppliers={suppliers}
               stockMovements={stockMovements}
               loading={loading}
               onExportProductsExcel={handleExportExcel}

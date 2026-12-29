@@ -65,6 +65,53 @@ async function main() {
     categoryMap[nama] = cat.id;
   }
 
+  // 3b. Upsert 3 supplier sampel UMKM
+  const sampleSuppliers = [
+    {
+      nama: "Distributor Sembako Jaya",
+      telepon: "081234567890",
+      alamat: "Jl. Pasar Induk No. 12, Bandar Lampung",
+      catatan: "Pengiriman rutin setiap Senin & Kamis (min. order 10 item)",
+    },
+    {
+      nama: "Agen Minuman Segar Nusantara",
+      telepon: "082198765432",
+      alamat: "Jl. Soekarno-Hatta KM 5, Bandar Lampung",
+      catatan: "Tersedia pengiriman hari yang sama untuk area kota",
+    },
+    {
+      nama: "Grosir Harian Makmur",
+      telepon: "085277889900",
+      alamat: "Jl. Teuku Umar No. 48, Bandar Lampung",
+      catatan: "Pembayaran tempo 7 hari untuk pelanggan tetap",
+    },
+  ];
+
+  const supplierMap = {};
+  for (const sup of sampleSuppliers) {
+    const record = await prisma.supplier.upsert({
+      where: {
+        businessId_nama: {
+          businessId: business.id,
+          nama: sup.nama,
+        },
+      },
+      update: {
+        telepon: sup.telepon,
+        alamat: sup.alamat,
+        catatan: sup.catatan,
+      },
+      create: {
+        nama: sup.nama,
+        telepon: sup.telepon,
+        alamat: sup.alamat,
+        catatan: sup.catatan,
+        businessId: business.id,
+      },
+    });
+    supplierMap[sup.nama] = record.id;
+  }
+
   // 4. Upsert 8 produk sampel (mencakup status Aman, Menipis, dan Habis)
   const sampleProducts = [
     {
@@ -76,6 +123,7 @@ async function main() {
       stok: 24,
       stokMinimum: 5,
       category: "Sembako",
+      supplier: "Distributor Sembako Jaya",
     },
     {
       kode: "PRD-002",
@@ -86,6 +134,7 @@ async function main() {
       stok: 4,
       stokMinimum: 10,
       category: "Sembako",
+      supplier: "Distributor Sembako Jaya",
     },
     {
       kode: "PRD-003",
@@ -96,6 +145,7 @@ async function main() {
       stok: 0,
       stokMinimum: 8,
       category: "Sembako",
+      supplier: "Distributor Sembako Jaya",
     },
     {
       kode: "PRD-004",
@@ -106,6 +156,7 @@ async function main() {
       stok: 18,
       stokMinimum: 6,
       category: "Sembako",
+      supplier: "Distributor Sembako Jaya",
     },
     {
       kode: "PRD-005",
@@ -116,6 +167,7 @@ async function main() {
       stok: 15,
       stokMinimum: 5,
       category: "Minuman",
+      supplier: "Agen Minuman Segar Nusantara",
     },
     {
       kode: "PRD-006",
@@ -126,6 +178,7 @@ async function main() {
       stok: 5,
       stokMinimum: 6,
       category: "Minuman",
+      supplier: "Agen Minuman Segar Nusantara",
     },
     {
       kode: "PRD-007",
@@ -136,6 +189,7 @@ async function main() {
       stok: 12,
       stokMinimum: 4,
       category: "Makanan Ringan",
+      supplier: "Grosir Harian Makmur",
     },
     {
       kode: "PRD-008",
@@ -146,6 +200,7 @@ async function main() {
       stok: 14,
       stokMinimum: 5,
       category: "Kebutuhan Rumah Tangga",
+      supplier: "Grosir Harian Makmur",
     },
   ];
 
@@ -167,6 +222,7 @@ async function main() {
         stokMinimum: item.stokMinimum,
         aktif: true,
         categoryId: categoryMap[item.category],
+        supplierId: supplierMap[item.supplier] ?? null,
       },
       create: {
         kode: item.kode,
@@ -179,6 +235,7 @@ async function main() {
         aktif: true,
         businessId: business.id,
         categoryId: categoryMap[item.category],
+        supplierId: supplierMap[item.supplier] ?? null,
       },
     });
     createdProducts.push(product);

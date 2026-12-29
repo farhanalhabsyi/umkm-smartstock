@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { formatRupiah } from "../utils/exportReports.js";
+import {
+  buildRestockWhatsAppMessage,
+  buildWhatsAppUrl,
+  formatRupiah,
+} from "../utils/exportReports.js";
 
 function IconFileText({ className = "h-4 w-4" }) {
   return (
@@ -43,12 +47,21 @@ function IconShoppingCart({ className = "h-4 w-4" }) {
   );
 }
 
+function IconMessage({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+  );
+}
+
 function exportRestockListCSV(items, businessName) {
   const escapeCSV = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
   const headers = [
     "Kode Produk",
     "Nama Produk",
     "Kategori",
+    "Supplier",
     "Stok Saat Ini",
     "Stok Minimum",
     "Saran Beli",
@@ -61,6 +74,7 @@ function exportRestockListCSV(items, businessName) {
     item.kode,
     item.nama,
     item.category?.nama ?? "-",
+    item.supplier?.nama ?? "-",
     item.stok,
     item.stokMinimum,
     item.suggestedQty,
@@ -97,6 +111,7 @@ export default function ReportsPage({
   businessName,
   products,
   categories,
+  suppliers = [],
   stockMovements,
   loading,
   onExportProductsExcel,
@@ -104,6 +119,7 @@ export default function ReportsPage({
   onQuickRestock,
 }) {
   const [period, setPeriod] = useState("30D");
+  const [copiedSupplierKey, setCopiedSupplierKey] = useState("");
 
   const now = new Date();
   const periodMovements = stockMovements.filter((m) => {
@@ -157,6 +173,45 @@ export default function ReportsPage({
     (sum, item) => sum + item.estimatedCost,
     0
   );
+
+  // Group restock items by supplier for 1-click WhatsApp ordering
+  const supplierById = new Map(suppliers.map((s) => [Number(s.id), s]));
+  const restockBySupplierMap = new Map();
+  for (const item of restockItems) {
+    const rawId = item.supplierId ?? item.supplier?.id ?? null;
+    const key = rawId !== null ? `sup-${rawId}` : "unassigned";
+    if (!restockBySupplierMap.has(key)) {
+      const supObj = rawId !== null ? supplierById.get(Number(rawId)) || item.supplier : null;
+      restockBySupplierMap.set(key, {
+        key,
+        supplierId: rawId,
+        nama: supObj?.nama || "Belum Ada Supplier",
+        telepon: supObj?.telepon || null,
+        items: [],
+        totalCost: 0,
+      });
+    }
+    const group = restockBySupplierMap.get(key);
+    group.items.push(item);
+    group.totalCost += item.estimatedCost;
+  }
+  const restockSupplierGroups = Array.from(restockBySupplierMap.values()).sort(
+    (a, b) =>
+      Number(b.supplierId !== null) - Number(a.supplierId !== null) ||
+      b.totalCost - a.totalCost
+  );
+
+  async function handleCopyRestockMessage(groupKey, message) {
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopiedSupplierKey(groupKey);
+      setTimeout(() => {
+        setCopiedSupplierKey((prev) => (prev === groupKey ? "" : prev));
+      }, 2500);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
 
   // Category financial summary
   const categoryReport = categories
@@ -359,77 +414,154 @@ export default function ReportsPage({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
-            <table className="w-full min-w-[740px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-white/[0.07] bg-[#0B1120]/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="px-4 py-3">Produk</th>
-                  <th className="px-4 py-3">Sisa / Min</th>
-                  <th className="px-4 py-3">Saran Beli</th>
-                  <th className="px-4 py-3">Harga Beli</th>
-                  <th className="px-4 py-3 text-right">Estimasi Biaya</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
-                {restockItems.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="transition-colors hover:bg-white/[0.03]"
-                  >
-                    <td className="px-4 py-3.5">
-                      <p className="font-semibold text-white">{item.nama}</p>
-                      <p className="text-xs text-slate-400">
-                        {item.kode} · {item.category?.nama ?? "-"}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3.5 tabular-nums">
-                      <span
-                        className={`font-bold ${
-                          Number(item.stok) <= 0
-                            ? "text-rose-400"
-                            : "text-amber-300"
-                        }`}
-                      >
-                        {item.stok}
-                      </span>{" "}
-                      <span className="text-slate-500">
-                        / {item.stokMinimum} {item.satuan}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 font-bold text-emerald-400 tabular-nums">
-                      +{item.suggestedQty} {item.satuan}
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-300 tabular-nums">
-                      {formatRupiah(item.hargaBeli)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-bold text-amber-300 tabular-nums">
-                      {formatRupiah(item.estimatedCost)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onQuickRestock(item)}
-                        className="rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-slate-950"
-                      >
-                        + Restock
-                      </button>
-                    </td>
+          <div className="space-y-5">
+            {restockSupplierGroups.length > 0 && (
+              <div className="no-print grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {restockSupplierGroups.map((group) => {
+                  const waMessage = buildRestockWhatsAppMessage({
+                    businessName,
+                    supplierName:
+                      group.supplierId !== null ? group.nama : null,
+                    items: group.items,
+                    totalCost: group.totalCost,
+                  });
+                  const isCopied = copiedSupplierKey === group.key;
+
+                  return (
+                    <div
+                      key={group.key}
+                      className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#0B1120]/70 p-4"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="truncate text-sm font-bold text-white">
+                            {group.nama}
+                          </h4>
+                          <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-500/25 tabular-nums">
+                            {group.items.length} item
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-400 tabular-nums">
+                          {group.telepon
+                            ? `WA: ${group.telepon}`
+                            : "Nomor WA belum diatur"}
+                        </p>
+                        <p className="mt-2 text-xs text-slate-400">
+                          Estimasi order:{" "}
+                          <span className="font-bold text-amber-300 tabular-nums">
+                            {formatRupiah(group.totalCost)}
+                          </span>
+                        </p>
+                      </div>
+
+                      <div className="mt-3 flex gap-2 border-t border-white/[0.06] pt-3">
+                        <a
+                          href={buildWhatsAppUrl(group.telepon, waMessage)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-slate-950"
+                        >
+                          <IconMessage />
+                          Order via WA
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyRestockMessage(group.key, waMessage)
+                          }
+                          className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+                        >
+                          {isCopied ? "Tersalin ✓" : "Salin"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
+              <table className="w-full min-w-[780px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/[0.07] bg-[#0B1120]/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <th className="px-4 py-3">Produk</th>
+                    <th className="px-4 py-3">Supplier</th>
+                    <th className="px-4 py-3">Sisa / Min</th>
+                    <th className="px-4 py-3">Saran Beli</th>
+                    <th className="px-4 py-3">Harga Beli</th>
+                    <th className="px-4 py-3 text-right">Estimasi Biaya</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-white/[0.1] bg-[#0B1120]/80 font-bold">
-                  <td colSpan={4} className="px-4 py-3.5 text-slate-300">
-                    Total Estimasi Modal Restock ({restockItems.length} produk)
-                  </td>
-                  <td className="px-4 py-3.5 text-right text-amber-300 tabular-nums">
-                    {formatRupiah(totalRestockCost)}
-                  </td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {restockItems.map((item) => (
+                    <tr
+                      key={item.id}
+                      className="transition-colors hover:bg-white/[0.03]"
+                    >
+                      <td className="px-4 py-3.5">
+                        <p className="font-semibold text-white">{item.nama}</p>
+                        <p className="text-xs text-slate-400">
+                          {item.kode} · {item.category?.nama ?? "-"}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-slate-300">
+                        {item.supplier?.nama ? (
+                          <span className="inline-flex rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-300">
+                            {item.supplier.nama}
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 tabular-nums">
+                        <span
+                          className={`font-bold ${
+                            Number(item.stok) <= 0
+                              ? "text-rose-400"
+                              : "text-amber-300"
+                          }`}
+                        >
+                          {item.stok}
+                        </span>{" "}
+                        <span className="text-slate-500">
+                          / {item.stokMinimum} {item.satuan}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-bold text-emerald-400 tabular-nums">
+                        +{item.suggestedQty} {item.satuan}
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-300 tabular-nums">
+                        {formatRupiah(item.hargaBeli)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-bold text-amber-300 tabular-nums">
+                        {formatRupiah(item.estimatedCost)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => onQuickRestock(item)}
+                          className="rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500 hover:text-slate-950"
+                        >
+                          + Restock
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-white/[0.1] bg-[#0B1120]/80 font-bold">
+                    <td colSpan={5} className="px-4 py-3.5 text-slate-300">
+                      Total Estimasi Modal Restock ({restockItems.length} produk)
+                    </td>
+                    <td className="px-4 py-3.5 text-right text-amber-300 tabular-nums">
+                      {formatRupiah(totalRestockCost)}
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
         )}
       </section>

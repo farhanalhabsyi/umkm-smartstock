@@ -105,6 +105,7 @@ function IconX({ className = "h-3.5 w-3.5" }) {
 export default function ProductsPage({
   products,
   categories,
+  suppliers = [],
   archivedProducts,
   loading,
   saving,
@@ -115,10 +116,13 @@ export default function ProductsPage({
   searchTerm,
   stockFilter,
   selectedCategoryId,
+  selectedSupplierId = null,
   onSearchChange,
   onStockFilterChange,
   onSelectCategoryFilter,
   onClearCategoryFilter,
+  onSelectSupplierFilter,
+  onClearSupplierFilter,
   onToggleArchived,
   onToggleForm,
   onAutoGenerateCode,
@@ -144,7 +148,8 @@ export default function ProductsPage({
       !keyword ||
       product.nama.toLowerCase().includes(keyword) ||
       product.kode.toLowerCase().includes(keyword) ||
-      (product.category?.nama ?? "").toLowerCase().includes(keyword);
+      (product.category?.nama ?? "").toLowerCase().includes(keyword) ||
+      (product.supplier?.nama ?? "").toLowerCase().includes(keyword);
 
     const stok = Number(product.stok);
     const minimum = Number(product.stokMinimum);
@@ -162,7 +167,12 @@ export default function ProductsPage({
       Number(product.categoryId ?? product.category?.id) ===
         Number(selectedCategoryId);
 
-    return matchesSearch && matchesStock && matchesCategory;
+    const matchesSupplier =
+      selectedSupplierId === null ||
+      Number(product.supplierId ?? product.supplier?.id) ===
+        Number(selectedSupplierId);
+
+    return matchesSearch && matchesStock && matchesCategory && matchesSupplier;
   });
 
   const sortedProducts = [...filteredProducts].sort((a, b) => {
@@ -202,6 +212,7 @@ export default function ProductsPage({
     Boolean(searchTerm.trim()) ||
     stockFilter !== "SEMUA" ||
     selectedCategoryId !== null ||
+    selectedSupplierId !== null ||
     sortBy !== "TERBARU";
 
   const totalPages = Math.max(1, Math.ceil(sortedProducts.length / PAGE_SIZE));
@@ -640,6 +651,25 @@ export default function ProductsPage({
                 className={inputClass}
               />
             </FormField>
+
+            <div className="sm:col-span-2">
+              <FormField label="Supplier (Opsional)">
+                <select
+                  name="supplierId"
+                  value={form.supplierId ?? ""}
+                  onChange={onFormChange}
+                  className={inputClass}
+                >
+                  <option value="">Tanpa supplier</option>
+                  {suppliers.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>
+                      {supplier.nama}
+                      {supplier.telepon ? ` (${supplier.telepon})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </div>
           </div>
 
           <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-white/[0.06] pt-4">
@@ -716,6 +746,7 @@ export default function ProductsPage({
                   onSearchChange("");
                   onStockFilterChange("SEMUA");
                   onClearCategoryFilter();
+                  if (onClearSupplierFilter) onClearSupplierFilter();
                   setSortBy("TERBARU");
                   setPage(1);
                 }}
@@ -728,7 +759,7 @@ export default function ProductsPage({
           </div>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-            <div className="relative md:col-span-6">
+            <div className="relative md:col-span-4">
               <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-500">
                 <IconSearch />
               </span>
@@ -739,7 +770,7 @@ export default function ProductsPage({
                   onSearchChange(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Cari nama produk, kode SKU, atau kategori..."
+                placeholder="Cari produk, SKU, kategori, supplier..."
                 className={`${inputClass} pl-10 pr-9`}
               />
               {searchTerm && (
@@ -781,6 +812,29 @@ export default function ProductsPage({
             </div>
 
             <div className="md:col-span-3">
+              <select
+                value={
+                  selectedSupplierId === null ? "" : String(selectedSupplierId)
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) onClearSupplierFilter?.();
+                  else onSelectSupplierFilter?.(Number(val));
+                  setPage(1);
+                }}
+                aria-label="Filter supplier"
+                className={inputClass}
+              >
+                <option value="">Semua Supplier</option>
+                {suppliers.map((supplier) => (
+                  <option key={supplier.id} value={supplier.id}>
+                    {supplier.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
               <select
                 value={sortBy}
                 onChange={(e) => {
@@ -832,7 +886,7 @@ export default function ProductsPage({
                   <thead>
                     <tr className="border-b border-white/[0.07] bg-[#0B1120]/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                       <th className="px-4 py-3.5">Produk & SKU</th>
-                      <th className="px-4 py-3.5">Kategori</th>
+                      <th className="px-4 py-3.5">Kategori & Supplier</th>
                       <th className="px-4 py-3.5">Harga & Margin</th>
                       <th className="px-4 py-3.5">Level Stok</th>
                       <th className="px-4 py-3.5">Status</th>
@@ -885,9 +939,16 @@ export default function ProductsPage({
                           </td>
 
                           <td className="px-4 py-4">
-                            <span className="inline-flex rounded-lg border border-white/[0.08] bg-[#0B1120]/70 px-2.5 py-1 text-xs font-medium text-slate-300">
-                              {product.category?.nama ?? "-"}
-                            </span>
+                            <div className="flex flex-col items-start gap-1">
+                              <span className="inline-flex rounded-lg border border-white/[0.08] bg-[#0B1120]/70 px-2.5 py-1 text-xs font-medium text-slate-300">
+                                {product.category?.nama ?? "-"}
+                              </span>
+                              {product.supplier?.nama && (
+                                <span className="text-[11px] font-medium text-emerald-300/90">
+                                  Supplier: {product.supplier.nama}
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           <td className="px-4 py-4 tabular-nums">
