@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { formatRupiah } from "../utils/exportReports.js";
+import {
+  formatRupiah,
+  summarizeRealizedFinancials,
+} from "../utils/exportReports.js";
 
 function formatCompactRupiah(value) {
   const num = Number(value) || 0;
@@ -245,6 +248,8 @@ export default function DashboardPage({
       ? Math.round((safeStockProducts.length / products.length) * 100)
       : 0;
 
+  const realizedAll = summarizeRealizedFinancials(stockMovements);
+
   // Build 7-day movement series (local timezone)
   const today = new Date();
   const formattedToday = today.toLocaleDateString("id-ID", {
@@ -468,6 +473,19 @@ export default function DashboardPage({
                     : `${estimatedProfit >= 0 ? "+" : ""}${formatCompactRupiah(
                         estimatedProfit
                       )}`}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-blue-400/15 bg-blue-500/[0.06] px-3.5 py-2 backdrop-blur-sm">
+                <p className="text-[11px] uppercase tracking-wider text-blue-300/80">
+                  Omzet / Laba Realisasi
+                </p>
+                <p className="mt-0.5 text-sm font-bold text-blue-300 tabular-nums">
+                  {loading
+                    ? "..."
+                    : `${formatCompactRupiah(realizedAll.omzet)} (${
+                        realizedAll.labaRealisasi >= 0 ? "+" : ""
+                      }${formatCompactRupiah(realizedAll.labaRealisasi)})`}
                 </p>
               </div>
 

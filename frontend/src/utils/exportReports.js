@@ -6,6 +6,111 @@ export function formatRupiah(value) {
   }).format(Number(value));
 }
 
+export const STOCK_REASON_LABELS = {
+  PENJUALAN: "Penjualan",
+  RESTOCK: "Restock",
+  RUSAK: "Rusak / Exp",
+  RETUR: "Retur",
+  PENYESUAIAN: "Penyesuaian",
+  LAINNYA: "Lainnya",
+};
+
+export function getMovementReason(movement) {
+  const raw = String(movement?.alasan || "").trim().toUpperCase();
+  if (raw && STOCK_REASON_LABELS[raw]) return raw;
+  return movement?.jenis === "KELUAR" ? "PENJUALAN" : "RESTOCK";
+}
+
+export function getMovementPrices(movement) {
+  const hargaBeli = Number(
+    movement?.hargaBeliSnapshot ?? movement?.product?.hargaBeli ?? 0
+  );
+  const hargaJual = Number(
+    movement?.hargaJualSnapshot ?? movement?.product?.hargaJual ?? 0
+  );
+  return {
+    hargaBeli: Number.isFinite(hargaBeli) ? hargaBeli : 0,
+    hargaJual: Number.isFinite(hargaJual) ? hargaJual : 0,
+  };
+}
+
+export function summarizeRealizedFinancials(movements = []) {
+  let salesCount = 0;
+  let salesUnits = 0;
+  let omzet = 0;
+  let hpp = 0;
+  let restockUnits = 0;
+  let restockCost = 0;
+  let damagedUnits = 0;
+  let damagedLoss = 0;
+
+  const productMap = new Map();
+
+  for (const movement of movements) {
+    const qty = Number(movement.jumlah) || 0;
+    const reason = getMovementReason(movement);
+    const { hargaBeli, hargaJual } = getMovementPrices(movement);
+
+    if (movement.jenis === "KELUAR" && reason === "PENJUALAN") {
+      const rev = qty * hargaJual;
+      const cost = qty * hargaBeli;
+      salesCount += 1;
+      salesUnits += qty;
+      omzet += rev;
+      hpp += cost;
+
+      const pid = movement.product?.id ?? movement.productId;
+      if (!productMap.has(pid)) {
+        productMap.set(pid, {
+          productId: pid,
+          kode: movement.product?.kode ?? "-",
+          nama: movement.product?.nama ?? "Produk",
+          satuan: movement.product?.satuan ?? "unit",
+          unitsSold: 0,
+          omzet: 0,
+          hpp: 0,
+        });
+      }
+      const row = productMap.get(pid);
+      row.unitsSold += qty;
+      row.omzet += rev;
+      row.hpp += cost;
+    } else if (movement.jenis === "MASUK" && reason === "RESTOCK") {
+      restockUnits += qty;
+      restockCost += qty * hargaBeli;
+    } else if (movement.jenis === "KELUAR" && reason === "RUSAK") {
+      damagedUnits += qty;
+      damagedLoss += qty * hargaBeli;
+    }
+  }
+
+  const labaRealisasi = omzet - hpp;
+  const marginRealisasiPct =
+    omzet > 0 ? Math.round((labaRealisasi / omzet) * 100) : 0;
+
+  const byProduct = Array.from(productMap.values())
+    .map((row) => {
+      const laba = row.omzet - row.hpp;
+      const marginPct = row.omzet > 0 ? Math.round((laba / row.omzet) * 100) : 0;
+      return { ...row, laba, marginPct };
+    })
+    .sort((a, b) => b.omzet - a.omzet || b.laba - a.laba);
+
+  return {
+    salesCount,
+    salesUnits,
+    omzet,
+    hpp,
+    labaRealisasi,
+    marginRealisasiPct,
+    restockUnits,
+    restockCost,
+    damagedUnits,
+    damagedLoss,
+    byProduct,
+  };
+}
+
 export function normalizeWhatsAppPhone(phone) {
   if (!phone) return null;
   let digits = String(phone).replace(/\D/g, "");
@@ -342,20 +447,38 @@ export function exportStockCSV(movements) {
     "Kode Produk",
     "Nama Produk",
     "Jenis",
+    "Alasan",
     "Jumlah",
     "Satuan",
+    "Harga Beli (Snapshot)",
+    "Harga Jual (Snapshot)",
+    "Nilai Transaksi",
     "Catatan",
   ];
 
-  const rows = movements.map((movement) => [
-    new Date(movement.tanggal).toLocaleString("id-ID"),
-    movement.product?.kode ?? "-",
-    movement.product?.nama ?? "-",
-    movement.jenis === "MASUK" ? "Stok Masuk" : "Stok Keluar",
-    movement.jumlah,
-    movement.product?.satuan ?? "-",
-    movement.catatan || "-",
-  ]);
+  const rows = movements.map((movement) => {
+    const qty = Number(movement.jumlah) || 0;
+    const reason = getMovementReason(movement);
+    const { hargaBeli, hargaJual } = getMovementPrices(movement);
+    const nilai =
+      movement.jenis === "KELUAR" && reason === "PENJUALAN"
+        ? qty * hargaJual
+        : qty * hargaBeli;
+
+    return [
+      new Date(movement.tanggal).toLocaleString("id-ID"),
+      movement.product?.kode ?? "-",
+      movement.product?.nama ?? "-",
+      movement.jenis === "MASUK" ? "Stok Masuk" : "Stok Keluar",
+      STOCK_REASON_LABELS[reason] ?? reason,
+      qty,
+      movement.product?.satuan ?? "-",
+      hargaBeli,
+      hargaJual,
+      nilai,
+      movement.catatan || "-",
+    ];
+  });
 
   const csvContent = [
     headers.map(escapeCSV).join(";"),
@@ -383,7 +506,7 @@ export async function exportStockExcel(movements, businessNameRaw) {
 
   const worksheet = workbook.addWorksheet("Riwayat Stok");
 
-  worksheet.mergeCells("A1:G1");
+  worksheet.mergeCells("A1:I1");
   const title = worksheet.getCell("A1");
   title.value = `RIWAYAT PERGERAKAN STOK ${businessName}`;
   title.font = {
@@ -400,9 +523,9 @@ export async function exportStockExcel(movements, businessNameRaw) {
   };
   worksheet.getRow(1).height = 30;
 
-  worksheet.mergeCells("A2:G2");
+  worksheet.mergeCells("A2:I2");
   worksheet.getCell("A2").value =
-    `Laporan Pergerakan Stok ${businessName} | ${new Date().toLocaleDateString("id-ID")}`;
+    `Laporan Pergerakan Stok & Realisasi ${businessName} | ${new Date().toLocaleDateString("id-ID")}`;
   worksheet.getCell("A2").alignment = { horizontal: "center" };
   worksheet.getCell("A2").font = { italic: true, color: { argb: "FF555555" } };
 
@@ -412,8 +535,10 @@ export async function exportStockExcel(movements, businessNameRaw) {
     "Kode Produk",
     "Nama Produk",
     "Jenis",
+    "Alasan",
     "Jumlah",
     "Satuan",
+    "Nilai Transaksi",
     "Catatan",
   ]);
 
@@ -436,9 +561,17 @@ export async function exportStockExcel(movements, businessNameRaw) {
 
   let totalMasuk = 0;
   let totalKeluar = 0;
+  const realized = summarizeRealizedFinancials(movements);
 
   movements.forEach((movement, index) => {
     const qty = Number(movement.jumlah) || 0;
+    const reason = getMovementReason(movement);
+    const { hargaBeli, hargaJual } = getMovementPrices(movement);
+    const nilai =
+      movement.jenis === "KELUAR" && reason === "PENJUALAN"
+        ? qty * hargaJual
+        : qty * hargaBeli;
+
     if (movement.jenis === "MASUK") totalMasuk += qty;
     else totalKeluar += qty;
 
@@ -447,8 +580,10 @@ export async function exportStockExcel(movements, businessNameRaw) {
       movement.product?.kode ?? "-",
       movement.product?.nama ?? "-",
       movement.jenis === "MASUK" ? "Stok Masuk" : "Stok Keluar",
+      STOCK_REASON_LABELS[reason] ?? reason,
       qty,
       movement.product?.satuan ?? "-",
+      nilai,
       movement.catatan || "-",
     ]);
 
@@ -472,10 +607,13 @@ export async function exportStockExcel(movements, businessNameRaw) {
     row.getCell(4).alignment = { horizontal: "center" };
     row.getCell(5).alignment = { horizontal: "center" };
     row.getCell(6).alignment = { horizontal: "center" };
+    row.getCell(7).alignment = { horizontal: "center" };
+    row.getCell(8).numFmt = '"Rp" #,##0';
+    row.getCell(8).alignment = { horizontal: "right" };
   });
 
   worksheet.addRow([]);
-  const summaryTitle = worksheet.addRow(["RINGKASAN PERGERAKAN STOK"]);
+  const summaryTitle = worksheet.addRow(["RINGKASAN PERGERAKAN & REALISASI"]);
   worksheet.mergeCells(`A${summaryTitle.number}:C${summaryTitle.number}`);
   summaryTitle.height = 22;
   const summaryCell = worksheet.getCell(`A${summaryTitle.number}`);
@@ -488,25 +626,30 @@ export async function exportStockExcel(movements, businessNameRaw) {
   summaryCell.alignment = { horizontal: "center", vertical: "middle" };
 
   [
-    ["Total Transaksi", movements.length],
-    ["Total Unit Masuk", totalMasuk],
-    ["Total Unit Keluar", totalKeluar],
-  ].forEach(([label, value]) => {
+    ["Total Transaksi", movements.length, false],
+    ["Total Unit Masuk", totalMasuk, false],
+    ["Total Unit Keluar", totalKeluar, false],
+    ["Omzet Penjualan Realisasi", realized.omzet, true],
+    ["Laba Kotor Realisasi", realized.labaRealisasi, true],
+    ["Total Belanja Restock", realized.restockCost, true],
+  ].forEach(([label, value, isCurrency]) => {
     const row = worksheet.addRow([label, "", value]);
     worksheet.mergeCells(`A${row.number}:B${row.number}`);
     row.getCell(1).font = { bold: true, size: 10 };
     row.getCell(3).font = { bold: true, size: 10, color: { argb: "FF24547A" } };
     row.getCell(3).alignment = { horizontal: "right" };
-    row.getCell(3).numFmt = "#,##0";
+    row.getCell(3).numFmt = isCurrency ? '"Rp" #,##0' : "#,##0";
   });
 
   worksheet.columns = [
     { width: 22 },
     { width: 16 },
     { width: 28 },
-    { width: 16 },
-    { width: 12 },
     { width: 14 },
+    { width: 15 },
+    { width: 10 },
+    { width: 12 },
+    { width: 18 },
     { width: 32 },
   ];
 

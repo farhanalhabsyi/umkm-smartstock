@@ -553,7 +553,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"productId\": 1,\n  \"jenis\": \"MASUK\",\n  \"jumlah\": 10,\n  \"catatan\": \"Restock rutin dari distributor utama\"\n}"
+              "raw": "{\n  \"productId\": 1,\n  \"jenis\": \"MASUK\",\n  \"alasan\": \"RESTOCK\",\n  \"jumlah\": 10,\n  \"catatan\": \"Restock rutin dari distributor utama\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/stock",
@@ -576,7 +576,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"productId\": 1,\n  \"jenis\": \"KELUAR\",\n  \"jumlah\": 3,\n  \"catatan\": \"Penjualan harian kasir\"\n}"
+              "raw": "{\n  \"productId\": 1,\n  \"jenis\": \"KELUAR\",\n  \"alasan\": \"PENJUALAN\",\n  \"jumlah\": 3,\n  \"catatan\": \"Penjualan harian kasir\"\n}"
             },
             "url": {
               "raw": "{{base_url}}/api/stock",

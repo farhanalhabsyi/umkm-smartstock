@@ -43,6 +43,7 @@ const initialSupplierForm = {
 const initialStockForm = {
   productId: "",
   jenis: "MASUK",
+  alasan: "RESTOCK",
   jumlah: "1",
   catatan: "",
 };
@@ -1167,6 +1168,7 @@ function App() {
                 setStockForm({
                   productId: String(product.id),
                   jenis: "MASUK",
+                  alasan: "RESTOCK",
                   jumlah: String(suggestedQty),
                   catatan: "Restock stok menipis",
                 });
@@ -1208,6 +1210,7 @@ function App() {
                 setStockForm({
                   productId: String(product.id),
                   jenis: "MASUK",
+                  alasan: "RESTOCK",
                   jumlah: "1",
                   catatan: "",
                 });
@@ -1355,7 +1358,16 @@ function App() {
               stockDateTo={stockDateTo}
               onStockChange={(event) => {
                 const { name, value } = event.target;
-                setStockForm((prev) => ({ ...prev, [name]: value }));
+                setStockForm((prev) => {
+                  if (name === "jenis") {
+                    return {
+                      ...prev,
+                      jenis: value,
+                      alasan: value === "KELUAR" ? "PENJUALAN" : "RESTOCK",
+                    };
+                  }
+                  return { ...prev, [name]: value };
+                });
               }}
               onStockSubmit={handleStockSubmit}
               onOpenScanForStock={() =>
@@ -1397,6 +1409,7 @@ function App() {
                 setStockForm({
                   productId: String(item.id),
                   jenis: "MASUK",
+                  alasan: "RESTOCK",
                   jumlah: String(item.suggestedQty || 1),
                   catatan: "Restock dari daftar belanja",
                 });

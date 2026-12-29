@@ -1,8 +1,29 @@
 import { useState } from "react";
 import { FormField, Pagination, inputClass } from "./ui.jsx";
+import {
+  STOCK_REASON_LABELS,
+  formatRupiah,
+  getMovementPrices,
+  getMovementReason,
+} from "../utils/exportReports.js";
 import { useDebouncedValue } from "../utils/useDebouncedValue.js";
 
 const PAGE_SIZE = 15;
+
+const REASON_OPTIONS_BY_TYPE = {
+  MASUK: [
+    { value: "RESTOCK", label: "Restock / Beli Supplier" },
+    { value: "RETUR", label: "Retur Pelanggan" },
+    { value: "PENYESUAIAN", label: "Penyesuaian Stok" },
+    { value: "LAINNYA", label: "Lainnya" },
+  ],
+  KELUAR: [
+    { value: "PENJUALAN", label: "Penjualan (Masuk Omzet)" },
+    { value: "RUSAK", label: "Rusak / Kedaluwarsa" },
+    { value: "PENYESUAIAN", label: "Penyesuaian Stok" },
+    { value: "LAINNYA", label: "Lainnya" },
+  ],
+};
 
 function toLocalDateInput(date) {
   const year = date.getFullYear();
@@ -124,6 +145,20 @@ export default function StockHistoryPage({
     stockForm.jenis === "KELUAR" &&
     validQty &&
     parsedQty > currentStock;
+  const activeReason =
+    stockForm.alasan ||
+    (stockForm.jenis === "KELUAR" ? "PENJUALAN" : "RESTOCK");
+  const reasonOptions =
+    REASON_OPTIONS_BY_TYPE[stockForm.jenis] || REASON_OPTIONS_BY_TYPE.MASUK;
+  const simulatedBuyValue =
+    selectedProduct && validQty
+      ? parsedQty * (Number(selectedProduct.hargaBeli) || 0)
+      : 0;
+  const simulatedSellValue =
+    selectedProduct && validQty
+      ? parsedQty * (Number(selectedProduct.hargaJual) || 0)
+      : 0;
+  const simulatedProfit = simulatedSellValue - simulatedBuyValue;
 
   function applyDatePreset(daysBack) {
     const today = new Date();
@@ -354,7 +389,7 @@ export default function StockHistoryPage({
           onSubmit={onStockSubmit}
           className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12"
         >
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <FormField label="Pilih Produk" required>
               <select
                 name="productId"
@@ -375,6 +410,23 @@ export default function StockHistoryPage({
           </div>
 
           <div className="md:col-span-3">
+            <FormField label="Alasan Transaksi" required>
+              <select
+                name="alasan"
+                value={activeReason}
+                onChange={onStockChange}
+                className={inputClass}
+              >
+                {reasonOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+
+          <div className="md:col-span-2">
             <FormField label="Jumlah Unit" required>
               <input
                 name="jumlah"
@@ -386,7 +438,7 @@ export default function StockHistoryPage({
                 required
                 className={inputClass}
               />
-              <div className="mt-2 flex gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-1">
                 {[1, 5, 10, 25].map((preset) => (
                   <button
                     key={preset}
@@ -405,7 +457,7 @@ export default function StockHistoryPage({
             </FormField>
           </div>
 
-          <div className="md:col-span-4">
+          <div className="md:col-span-3">
             <FormField label="Catatan Transaksi">
               <input
                 name="catatan"
@@ -439,14 +491,48 @@ export default function StockHistoryPage({
                   .
                 </p>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
-                  <p>
-                    Simulasi stok{" "}
-                    <span className="font-semibold text-white">
-                      {selectedProduct.nama}
-                    </span>
-                    :
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-3 tabular-nums">
+                  <div className="space-y-0.5">
+                    <p>
+                      Simulasi stok{" "}
+                      <span className="font-semibold text-white">
+                        {selectedProduct.nama}
+                      </span>
+                    </p>
+                    {stockForm.jenis === "KELUAR" && activeReason === "PENJUALAN" && (
+                      <p className="text-xs text-slate-400">
+                        Omzet:{" "}
+                        <span className="font-semibold text-blue-300">
+                          {formatRupiah(simulatedSellValue)}
+                        </span>{" "}
+                        · Laba Realisasi:{" "}
+                        <span
+                          className={`font-semibold ${
+                            simulatedProfit >= 0 ? "text-emerald-400" : "text-rose-400"
+                          }`}
+                        >
+                          {simulatedProfit >= 0 ? "+" : ""}
+                          {formatRupiah(simulatedProfit)}
+                        </span>
+                      </p>
+                    )}
+                    {stockForm.jenis === "MASUK" && activeReason === "RESTOCK" && (
+                      <p className="text-xs text-slate-400">
+                        Estimasi nilai belanja modal:{" "}
+                        <span className="font-semibold text-amber-300">
+                          {formatRupiah(simulatedBuyValue)}
+                        </span>
+                      </p>
+                    )}
+                    {stockForm.jenis === "KELUAR" && activeReason === "RUSAK" && (
+                      <p className="text-xs text-slate-400">
+                        Estimasi kerugian modal:{" "}
+                        <span className="font-semibold text-rose-400">
+                          -{formatRupiah(simulatedBuyValue)}
+                        </span>
+                      </p>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2.5 text-sm">
                     <span className="rounded-lg bg-white/[0.05] px-2.5 py-1 font-semibold text-slate-200">
                       {currentStock} {selectedProduct.satuan}
@@ -637,8 +723,9 @@ export default function StockHistoryPage({
               <tr className="border-b border-white/[0.07] bg-[#0B1120]/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <th className="px-4 py-3.5">Waktu</th>
                 <th className="px-4 py-3.5">Produk & SKU</th>
-                <th className="px-4 py-3.5">Jenis</th>
+                <th className="px-4 py-3.5">Jenis & Alasan</th>
                 <th className="px-4 py-3.5">Jumlah</th>
+                <th className="px-4 py-3.5 text-right">Nilai (Snapshot)</th>
                 <th className="px-4 py-3.5">Catatan</th>
               </tr>
             </thead>
@@ -646,13 +733,13 @@ export default function StockHistoryPage({
             <tbody className="divide-y divide-white/[0.05]">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-400">
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
                     Memuat riwayat stok...
                   </td>
                 </tr>
               ) : filteredStockMovements.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-400">
+                  <td colSpan={6} className="py-10 text-center text-slate-400">
                     {hasActiveStockFilter
                       ? "Tidak ada riwayat stok yang sesuai dengan filter."
                       : "Belum ada riwayat pergerakan stok."}
@@ -661,6 +748,13 @@ export default function StockHistoryPage({
               ) : (
                 paginatedMovements.map((movement) => {
                   const isIn = movement.jenis === "MASUK";
+                  const reason = getMovementReason(movement);
+                  const qty = Number(movement.jumlah) || 0;
+                  const { hargaBeli, hargaJual } = getMovementPrices(movement);
+                  const isSale = !isIn && reason === "PENJUALAN";
+                  const isDamaged = !isIn && reason === "RUSAK";
+                  const txValue = isSale ? qty * hargaJual : qty * hargaBeli;
+                  const txProfit = isSale ? qty * (hargaJual - hargaBeli) : 0;
 
                   return (
                     <tr
@@ -685,20 +779,25 @@ export default function StockHistoryPage({
                         </span>
                       </td>
                       <td className="px-4 py-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            isIn
-                              ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25"
-                              : "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/25"
-                          }`}
-                        >
+                        <div className="flex flex-col items-start gap-1">
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              isIn ? "bg-emerald-400" : "bg-rose-400"
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                              isIn
+                                ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25"
+                                : "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/25"
                             }`}
-                          />
-                          {isIn ? "Stok Masuk" : "Stok Keluar"}
-                        </span>
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                isIn ? "bg-emerald-400" : "bg-rose-400"
+                              }`}
+                            />
+                            {isIn ? "Stok Masuk" : "Stok Keluar"}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-400">
+                            {STOCK_REASON_LABELS[reason] ?? reason}
+                          </span>
+                        </div>
                       </td>
                       <td className="px-4 py-4 font-bold tabular-nums">
                         <span
@@ -707,11 +806,34 @@ export default function StockHistoryPage({
                           }
                         >
                           {isIn ? "+" : "-"}
-                          {Number(movement.jumlah).toLocaleString("id-ID")}{" "}
+                          {qty.toLocaleString("id-ID")}{" "}
                           <span className="text-xs font-normal text-slate-400">
                             {movement.product?.satuan ?? ""}
                           </span>
                         </span>
+                      </td>
+                      <td className="px-4 py-4 text-right tabular-nums">
+                        <p
+                          className={`text-xs font-bold ${
+                            isSale
+                              ? "text-blue-300"
+                              : isDamaged
+                              ? "text-rose-400"
+                              : "text-slate-200"
+                          }`}
+                        >
+                          {formatRupiah(txValue)}
+                        </p>
+                        {isSale && (
+                          <p
+                            className={`mt-0.5 text-[11px] font-semibold ${
+                              txProfit >= 0 ? "text-emerald-400" : "text-rose-400"
+                            }`}
+                          >
+                            Laba {txProfit >= 0 ? "+" : ""}
+                            {formatRupiah(txProfit)}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-4 text-slate-300">
                         {movement.catatan || (

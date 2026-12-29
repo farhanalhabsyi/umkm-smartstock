@@ -3,6 +3,7 @@ import {
   buildRestockWhatsAppMessage,
   buildWhatsAppUrl,
   formatRupiah,
+  summarizeRealizedFinancials,
 } from "../utils/exportReports.js";
 
 function IconFileText({ className = "h-4 w-4" }) {
@@ -141,6 +142,8 @@ export default function ReportsPage({
   const periodOutUnits = periodMovements
     .filter((m) => m.jenis === "KELUAR")
     .reduce((sum, m) => sum + (Number(m.jumlah) || 0), 0);
+
+  const realized = summarizeRealizedFinancials(periodMovements);
 
   const totalModal = products.reduce(
     (sum, p) => sum + (Number(p.hargaBeli) || 0) * (Number(p.stok) || 0),
@@ -334,7 +337,7 @@ export default function ReportsPage({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Total Nilai Modal
+                Nilai Modal Gudang
               </p>
               <p className="mt-1 text-xl font-bold text-white tabular-nums">
                 {loading ? "..." : formatRupiah(totalModal)}
@@ -343,7 +346,7 @@ export default function ReportsPage({
 
             <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Potensi Penjualan
+                Potensi Jual Stok
               </p>
               <p className="mt-1 text-xl font-bold text-blue-300 tabular-nums">
                 {loading ? "..." : formatRupiah(totalJual)}
@@ -352,7 +355,7 @@ export default function ReportsPage({
 
             <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">
-                Estimasi Laba ({marginPct}%)
+                Potensi Laba Stok ({marginPct}%)
               </p>
               <p className="mt-1 text-xl font-bold text-emerald-300 tabular-nums">
                 {loading ? "..." : formatRupiah(totalLaba)}
@@ -368,6 +371,172 @@ export default function ReportsPage({
               </p>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Realized Revenue & Profit Section */}
+      <section className="rounded-2xl border border-white/[0.07] bg-linear-to-b from-[#152038]/95 to-[#11192D]/95 p-5 shadow-xl shadow-black/20 sm:p-6">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-white">
+              Laporan Omzet & Laba Realisasi
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Dihitung dari transaksi keluar berstatus Penjualan menggunakan snapshot harga saat transaksi terjadi
+            </p>
+          </div>
+          <span className="rounded-full bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-300 ring-1 ring-blue-500/25 tabular-nums">
+            {realized.salesCount} transaksi penjualan · {realized.salesUnits.toLocaleString("id-ID")} unit
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-2xl border border-blue-500/20 bg-blue-500/[0.06] px-4 py-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-300/80">
+              Omzet Penjualan
+            </p>
+            <p className="mt-1 text-xl font-bold text-blue-300 tabular-nums">
+              {loading ? "..." : formatRupiah(realized.omzet)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+              {realized.salesUnits.toLocaleString("id-ID")} unit terjual
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.07] bg-[#0B1120]/60 px-4 py-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              HPP / Modal Terjual
+            </p>
+            <p className="mt-1 text-xl font-bold text-white tabular-nums">
+              {loading ? "..." : formatRupiah(realized.hpp)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Berdasarkan snapshot harga beli
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] px-4 py-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/80">
+              Laba Kotor Realisasi ({realized.marginRealisasiPct}%)
+            </p>
+            <p
+              className={`mt-1 text-xl font-bold tabular-nums ${
+                realized.labaRealisasi >= 0 ? "text-emerald-300" : "text-rose-400"
+              }`}
+            >
+              {loading
+                ? "..."
+                : `${realized.labaRealisasi >= 0 ? "+" : ""}${formatRupiah(
+                    realized.labaRealisasi
+                  )}`}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400">
+              Omzet dikurangi HPP terjual
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.07] bg-[#0B1120]/60 px-4 py-3.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Belanja Restock / Rusak
+            </p>
+            <p className="mt-1 text-lg font-bold text-amber-300 tabular-nums">
+              {loading ? "..." : formatRupiah(realized.restockCost)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-400 tabular-nums">
+              {realized.restockUnits.toLocaleString("id-ID")} unit restock
+              {realized.damagedLoss > 0
+                ? ` · Rugi rusak ${formatRupiah(realized.damagedLoss)}`
+                : " · 0 barang rusak"}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          {loading ? (
+            <p className="py-6 text-center text-sm text-slate-400">
+              Menghitung performa penjualan...
+            </p>
+          ) : realized.byProduct.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/[0.1] py-8 text-center">
+              <p className="text-sm font-semibold text-slate-300">
+                Belum ada transaksi Penjualan pada periode ini
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Catat stok keluar dengan alasan &ldquo;Penjualan&rdquo; di menu Riwayat Stok atau pilih periode &ldquo;Semua Waktu&rdquo;.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/[0.07] bg-[#0B1120]/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <th className="px-4 py-3">Produk Terjual</th>
+                    <th className="px-4 py-3 text-right">Qty Terjual</th>
+                    <th className="px-4 py-3 text-right">Omzet</th>
+                    <th className="px-4 py-3 text-right">HPP (Modal)</th>
+                    <th className="px-4 py-3 text-right">Laba Realisasi</th>
+                    <th className="px-4 py-3 text-right">Margin</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05] tabular-nums">
+                  {realized.byProduct.map((row) => (
+                    <tr
+                      key={row.productId}
+                      className="transition-colors hover:bg-white/[0.03]"
+                    >
+                      <td className="px-4 py-3.5">
+                        <p className="font-semibold text-white">{row.nama}</p>
+                        <p className="font-mono text-[11px] text-slate-400">
+                          {row.kode}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 text-right text-slate-300">
+                        {row.unitsSold.toLocaleString("id-ID")} {row.satuan}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-semibold text-blue-300">
+                        {formatRupiah(row.omzet)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right text-slate-300">
+                        {formatRupiah(row.hpp)}
+                      </td>
+                      <td
+                        className={`px-4 py-3.5 text-right font-bold ${
+                          row.laba >= 0 ? "text-emerald-400" : "text-rose-400"
+                        }`}
+                      >
+                        {row.laba >= 0 ? "+" : ""}
+                        {formatRupiah(row.laba)}
+                      </td>
+                      <td className="px-4 py-3.5 text-right text-xs font-semibold text-slate-300">
+                        {row.marginPct}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-white/[0.1] bg-[#0B1120]/80 font-bold tabular-nums">
+                    <td className="px-4 py-3.5 text-white">Total Realisasi</td>
+                    <td className="px-4 py-3.5 text-right text-white">
+                      {realized.salesUnits.toLocaleString("id-ID")} unit
+                    </td>
+                    <td className="px-4 py-3.5 text-right text-blue-300">
+                      {formatRupiah(realized.omzet)}
+                    </td>
+                    <td className="px-4 py-3.5 text-right text-slate-200">
+                      {formatRupiah(realized.hpp)}
+                    </td>
+                    <td className="px-4 py-3.5 text-right text-emerald-400">
+                      {realized.labaRealisasi >= 0 ? "+" : ""}
+                      {formatRupiah(realized.labaRealisasi)}
+                    </td>
+                    <td className="px-4 py-3.5 text-right text-slate-200">
+                      {realized.marginRealisasiPct}%
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
         </div>
       </section>
 

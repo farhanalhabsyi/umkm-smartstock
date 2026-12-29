@@ -5,6 +5,16 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+const VALID_REASONS_BY_TYPE = {
+  MASUK: ["RESTOCK", "RETUR", "PENYESUAIAN", "LAINNYA"],
+  KELUAR: ["PENJUALAN", "RUSAK", "PENYESUAIAN", "LAINNYA"],
+};
+
+const DEFAULT_REASON_BY_TYPE = {
+  MASUK: "RESTOCK",
+  KELUAR: "PENJUALAN",
+};
+
 // Semua endpoint stok wajib menggunakan autentikasi
 router.use(authMiddleware);
 
@@ -24,6 +34,8 @@ router.get("/", async (req, res) => {
             kode: true,
             nama: true,
             satuan: true,
+            hargaBeli: true,
+            hargaJual: true,
           },
         },
       },
@@ -45,11 +57,15 @@ router.get("/", async (req, res) => {
 // POST: mencatat stok masuk atau keluar
 router.post("/", async (req, res) => {
   try {
-    const { productId, jenis, jumlah, catatan } = req.body;
+    const { productId, jenis, alasan, jumlah, catatan } = req.body;
 
     const id = Number(productId);
     const qty = Number(jumlah);
     const tipe = String(jenis || "").toUpperCase();
+    const rawAlasan =
+      alasan !== undefined && alasan !== null && String(alasan).trim() !== ""
+        ? String(alasan).trim().toUpperCase()
+        : DEFAULT_REASON_BY_TYPE[tipe] || "LAINNYA";
 
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(422).json({
@@ -60,6 +76,12 @@ router.post("/", async (req, res) => {
     if (!["MASUK", "KELUAR"].includes(tipe)) {
       return res.status(422).json({
         message: "Jenis stok harus MASUK atau KELUAR.",
+      });
+    }
+
+    if (!VALID_REASONS_BY_TYPE[tipe].includes(rawAlasan)) {
+      return res.status(422).json({
+        message: `Alasan transaksi tidak valid untuk stok ${tipe}.`,
       });
     }
 
@@ -141,7 +163,10 @@ router.post("/", async (req, res) => {
         data: {
           productId: id,
           jenis: tipe,
+          alasan: rawAlasan,
           jumlah: qty,
+          hargaBeliSnapshot: product.hargaBeli,
+          hargaJualSnapshot: product.hargaJual,
           catatan: catatan?.trim() || null,
         },
         include: {
@@ -151,6 +176,8 @@ router.post("/", async (req, res) => {
               kode: true,
               nama: true,
               satuan: true,
+              hargaBeli: true,
+              hargaJual: true,
             },
           },
         },

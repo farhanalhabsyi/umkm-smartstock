@@ -431,7 +431,10 @@ router.put("/:id", async (req, res) => {
           data: {
             productId: existing.id,
             jenis: diff > 0 ? "MASUK" : "KELUAR",
+            alasan: "PENYESUAIAN",
             jumlah: Math.abs(diff),
+            hargaBeliSnapshot: updated.hargaBeli,
+            hargaJualSnapshot: updated.hargaJual,
             catatan: "Penyesuaian stok via edit produk",
           },
         });
