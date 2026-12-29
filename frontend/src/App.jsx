@@ -8,6 +8,7 @@ import SuppliersPage from "./components/SuppliersPage.jsx";
 import StockHistoryPage from "./components/StockHistoryPage.jsx";
 import ReportsPage from "./components/ReportsPage.jsx";
 import SettingsPage from "./components/SettingsPage.jsx";
+import BarcodeScannerModal from "./components/BarcodeScannerModal.jsx";
 import { ConfirmModal, FloatingToast } from "./components/ui.jsx";
 import {
   exportProductsCSV,
@@ -179,6 +180,85 @@ function App() {
     tone: "danger",
     onConfirm: null,
   });
+  const [scannerState, setScannerState] = useState({
+    open: false,
+    mode: null,
+    title: "",
+    subtitle: "",
+  });
+
+  function openScanner({ mode, title, subtitle }) {
+    setScannerState({
+      open: true,
+      mode,
+      title,
+      subtitle,
+    });
+  }
+
+  function closeScanner() {
+    setScannerState((prev) => ({ ...prev, open: false, mode: null }));
+  }
+
+  function handleBarcodeDetected(rawCode) {
+    const code = String(rawCode || "").trim();
+    const mode = scannerState.mode;
+    closeScanner();
+
+    if (!code) return;
+
+    setError("");
+    setSuccess("");
+
+    if (mode === "product-code") {
+      setForm((prev) => ({ ...prev, kode: code }));
+      setSuccess(`Barcode "${code}" berhasil diisikan ke Kode Produk.`);
+      return;
+    }
+
+    const matchedProduct = products.find(
+      (p) => String(p.kode || "").trim().toLowerCase() === code.toLowerCase()
+    );
+
+    if (mode === "product-search") {
+      setSearchTerm(code);
+      setActivePage("products");
+      if (matchedProduct) {
+        setSuccess(
+          `Produk ditemukan: ${matchedProduct.kode} - ${matchedProduct.nama}`
+        );
+      } else {
+        setError(`Produk dengan kode "${code}" belum terdaftar di katalog.`);
+      }
+      return;
+    }
+
+    if (mode === "stock-select") {
+      if (matchedProduct) {
+        setStockForm((prev) => ({
+          ...prev,
+          productId: String(matchedProduct.id),
+        }));
+        setSuccess(
+          `Produk terpilih: ${matchedProduct.kode} - ${matchedProduct.nama} (Stok: ${matchedProduct.stok} ${matchedProduct.satuan})`
+        );
+      } else {
+        openConfirm({
+          title: "Produk Belum Terdaftar",
+          message: `Barcode "${code}" belum ada di katalog produk Anda.\n\nIngin langsung mendaftarkannya sebagai produk baru?`,
+          confirmLabel: "Tambah Produk Baru",
+          tone: "warning",
+          onConfirm: () => {
+            closeConfirm();
+            setEditingId(null);
+            setForm({ ...initialForm, kode: code });
+            setShowForm(true);
+            setActivePage("products");
+          },
+        });
+      }
+    }
+  }
 
   function openConfirm({ title, message, confirmLabel, tone = "danger", onConfirm }) {
     setConfirmState({
@@ -1151,6 +1231,22 @@ function App() {
                 }
               }}
               onAutoGenerateCode={handleAutoGenerateCode}
+              onOpenScanForCode={() =>
+                openScanner({
+                  mode: "product-code",
+                  title: "Scan Barcode Kode Produk",
+                  subtitle:
+                    "Pindai barcode pada kemasan untuk mengisi kolom Kode Produk secara otomatis.",
+                })
+              }
+              onOpenScanForSearch={() =>
+                openScanner({
+                  mode: "product-search",
+                  title: "Scan Barcode Cari Produk",
+                  subtitle:
+                    "Pindai barcode barang untuk langsung menemukannya di katalog produk.",
+                })
+              }
               onFormChange={(event) => {
                 const { name, value } = event.target;
                 setForm((prev) => ({ ...prev, [name]: value }));
@@ -1262,6 +1358,14 @@ function App() {
                 setStockForm((prev) => ({ ...prev, [name]: value }));
               }}
               onStockSubmit={handleStockSubmit}
+              onOpenScanForStock={() =>
+                openScanner({
+                  mode: "stock-select",
+                  title: "Scan Barcode Catat Stok",
+                  subtitle:
+                    "Pindai barcode produk untuk langsung memilihnya pada formulir stok masuk/keluar.",
+                })
+              }
               onStockSearchChange={setStockSearch}
               onStockTypeFilterChange={setStockTypeFilter}
               onStockDateFromChange={setStockDateFrom}
@@ -1335,6 +1439,14 @@ function App() {
         tone={confirmState.tone}
         onConfirm={confirmState.onConfirm}
         onCancel={closeConfirm}
+      />
+
+      <BarcodeScannerModal
+        open={scannerState.open}
+        title={scannerState.title}
+        subtitle={scannerState.subtitle}
+        onDetected={handleBarcodeDetected}
+        onClose={closeScanner}
       />
     </div>
   );

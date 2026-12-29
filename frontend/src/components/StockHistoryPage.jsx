@@ -70,6 +70,19 @@ function IconX({ className = "h-3.5 w-3.5" }) {
   );
 }
 
+function IconBarcode({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 5v14" />
+      <path d="M7 5v14" />
+      <path d="M11 5v14" />
+      <path d="M15 5v14" />
+      <path d="M19 5v14" />
+      <path d="M21 5v14" />
+    </svg>
+  );
+}
+
 export default function StockHistoryPage({
   businessName,
   products,
@@ -83,6 +96,7 @@ export default function StockHistoryPage({
   stockDateTo,
   onStockChange,
   onStockSubmit,
+  onOpenScanForStock,
   onStockSearchChange,
   onStockTypeFilterChange,
   onStockDateFromChange,
@@ -293,8 +307,20 @@ export default function StockHistoryPage({
             </p>
           </div>
 
-          {/* Segmented MASUK / KELUAR Selector */}
-          <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#0B1120] p-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenScanForStock && (
+              <button
+                type="button"
+                onClick={onOpenScanForStock}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-400/30 bg-blue-500/12 px-3.5 py-2 text-xs font-semibold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20"
+              >
+                <IconBarcode />
+                Scan Barcode
+              </button>
+            )}
+
+            {/* Segmented MASUK / KELUAR Selector */}
+            <div className="inline-flex rounded-xl border border-white/[0.08] bg-[#0B1120] p-1">
             <button
               type="button"
               onClick={() => setField("jenis", "MASUK")}
@@ -320,6 +346,7 @@ export default function StockHistoryPage({
               <IconArrowDownCircle className="h-3.5 w-3.5" />
               Stok Keluar (-)
             </button>
+            </div>
           </div>
         </div>
 

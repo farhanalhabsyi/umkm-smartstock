@@ -102,6 +102,19 @@ function IconX({ className = "h-3.5 w-3.5" }) {
   );
 }
 
+function IconBarcode({ className = "h-3.5 w-3.5" }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 5v14" />
+      <path d="M7 5v14" />
+      <path d="M11 5v14" />
+      <path d="M15 5v14" />
+      <path d="M19 5v14" />
+      <path d="M21 5v14" />
+    </svg>
+  );
+}
+
 export default function ProductsPage({
   products,
   categories,
@@ -126,6 +139,8 @@ export default function ProductsPage({
   onToggleArchived,
   onToggleForm,
   onAutoGenerateCode,
+  onOpenScanForCode,
+  onOpenScanForSearch,
   onFormChange,
   onFormSubmit,
   onFormCancel,
@@ -275,6 +290,17 @@ export default function ProductsPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenScanForSearch && (
+              <button
+                type="button"
+                onClick={onOpenScanForSearch}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-400/30 bg-blue-500/12 px-3.5 py-2.5 text-xs font-semibold text-blue-200 transition hover:border-blue-400/50 hover:bg-blue-500/20"
+              >
+                <IconBarcode />
+                Scan Cari
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onExportCSV}
@@ -521,15 +547,28 @@ export default function ProductsPage({
                   )}
                 </label>
 
-                {editingId === null && onAutoGenerateCode && (
-                  <button
-                    type="button"
-                    onClick={onAutoGenerateCode}
-                    className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-blue-300 transition hover:border-blue-400/40 hover:bg-blue-500/15"
-                  >
-                    ↻ Auto
-                  </button>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {onOpenScanForCode && (
+                    <button
+                      type="button"
+                      onClick={onOpenScanForCode}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:border-emerald-400/50 hover:bg-emerald-500/20"
+                    >
+                      <IconBarcode className="h-3 w-3" />
+                      Scan
+                    </button>
+                  )}
+
+                  {editingId === null && onAutoGenerateCode && (
+                    <button
+                      type="button"
+                      onClick={onAutoGenerateCode}
+                      className="rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-blue-300 transition hover:border-blue-400/40 hover:bg-blue-500/15"
+                    >
+                      ↻ Auto
+                    </button>
+                  )}
+                </div>
               </div>
 
               <input
